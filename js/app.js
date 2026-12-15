@@ -13,6 +13,7 @@ $('tabs').addEventListener('click', e => {
   document.querySelectorAll('#tabs button').forEach(b => b.classList.toggle('active', b === btn));
   document.querySelectorAll('.view').forEach(v => v.classList.toggle('hidden', v.id !== 'view-' + btn.dataset.view));
   render();
+  if (btn.dataset.view === 'montecarlo') runMontecarlo();
 });
 
 // --- Importación CSV con mapeo y vista previa ---
@@ -27,7 +28,7 @@ $('fileInput').addEventListener('change', async e => {
   renderMapping();
 });
 function renderMapping() {
-  const fields = { date: 'Fecha', symbol: 'Instrumento', direction: 'Dirección', entry: 'Entrada', exit: 'Salida', volume: 'Volumen', profit: 'Beneficio/P&L' };
+  const fields = { date: 'Fecha', symbol: 'Instrumento', direction: 'Dirección', entry: 'Entrada', exit: 'Salida', volume: 'Volumen', strategy: 'Estrategia (opcional)', profit: 'Beneficio/P&L' };
   $('mapping').classList.remove('hidden');
   $('mapping').innerHTML = '<h3>Columnas detectadas (ajústalas si hace falta)</h3>' +
     Object.entries(fields).map(([f, label]) =>
@@ -67,18 +68,27 @@ function renderMapping() {
 // --- Datos de ejemplo, exportar/importar, borrar ---
 $('btnSample').onclick = () => {
   const syms = ['EURUSD', 'GBPUSD', 'XAUUSD', 'US500'];
+  const strats = ['VWAP', 'Ruptura', 'Rango'];
   const trades = []; const now = new Date();
   let seed = 42; const rnd = () => (seed = (seed * 1103515245 + 12345) % 2147483648) / 2147483648;
-  for (let d = 20; d >= 0; d--) for (let i = 0; i < 4; i++) {
-    const dt = new Date(now); dt.setDate(now.getDate() - d); dt.setHours(9 + i * 2, Math.floor(rnd() * 50));
-    if ([0, 6].includes(dt.getDay())) continue;
-    const win = rnd() > 0.45;
-    trades.push({ id: 'sample-' + dt.getTime() + i, date: dt.toISOString(), symbol: syms[i % 4],
-      direction: rnd() > 0.5 ? 'COMPRA' : 'VENTA', entry: 1.08, exit: 1.081, volume: 0.1,
-      profit: Math.round((win ? rnd() * 60 + 5 : -(rnd() * 35 + 5)) * 100) / 100 });
+  const psy = {};
+  for (let d = 60; d >= 0; d--) {
+    const day = new Date(now); day.setDate(now.getDate() - d);
+    if ([0, 6].includes(day.getDay())) continue;
+    const badDay = rnd() > 0.82; // días con errores etiquetados
+    for (let i = 0; i < 3; i++) {
+      const dt = new Date(day); dt.setHours(9 + i * 3, Math.floor(rnd() * 50));
+      const win = rnd() > (badDay ? 0.62 : 0.42);
+      trades.push({ id: 'sample-' + dt.getTime() + i, date: dt.toISOString(), symbol: syms[(d + i) % 4],
+        strategy: strats[(d + i) % 3],
+        direction: rnd() > 0.5 ? 'COMPRA' : 'VENTA', entry: 1.08, exit: 1.081, volume: 0.1,
+        profit: Math.round((win ? rnd() * 60 + 5 : -(rnd() * 35 + 5)) * 100) / 100 });
+    }
+    if (badDay) psy[day.toISOString().slice(0, 10)] =
+      { mood: 'Estresado', plan: 'no', tags: [rnd() > 0.5 ? 'FOMO' : 'Revancha'], note: 'Día de ejemplo con errores.' };
   }
-  state.trades = trades; Store.save(state);
-  $('importMsg').textContent = `Datos de ejemplo cargados: ${trades.length} operaciones ficticias.`;
+  state.trades = trades; state.psychology = psy; Store.save(state);
+  $('importMsg').textContent = `Datos de ejemplo cargados: ${trades.length} operaciones ficticias con estrategias y días de error, para probar Mes, Tendencia y Montecarlo.`;
   render();
 };
 $('btnExport').onclick = () => {
@@ -168,6 +178,9 @@ function render() {
     (Object.entries(state.psychology).sort().reverse().map(([d, p]) =>
       `<tr><td>${d}</td><td>${p.mood || '—'}</td><td>${p.plan || '—'}</td><td>${(p.tags || []).join(', ')}</td><td>${p.note || ''}</td></tr>`).join('') ||
      '<tr><td colspan="5" class="muted">Aún sin registros.</td></tr>');
+  renderCalendar(trades);
+  renderTrend(trades);
+  renderMontecarloOptions(trades);
   // Semana
   renderWeek(trades);
   // Ajustes
@@ -198,6 +211,111 @@ function renderWeek(trades) {
     <p><strong>Foco para la semana que viene:</strong> ${topTag ? `reducir «${topTag[0]}» a la mitad` : s.pnl >= 0 ? 'mantener el plan y el tamaño' : 'revisar las operaciones perdedoras antes de subir tamaño'}.</p>`
     : '<p class="muted">Sin operaciones esta semana todavía.</p>';
 }
+
+// --- v2: Calendario mensual neón ---
+let calCursor = null; // Date al día 1 del mes mostrado
+function renderCalendar(trades) {
+  const daily = Stats.dailyPnl(trades);
+  if (!calCursor) {
+    const last = trades.length ? new Date(trades[trades.length - 1].date) : new Date();
+    calCursor = new Date(last.getFullYear(), last.getMonth(), 1);
+  }
+  const y = calCursor.getFullYear(), m = calCursor.getMonth();
+  const monthNames = ['enero','febrero','marzo','abril','mayo','junio','julio','agosto','septiembre','octubre','noviembre','diciembre'];
+  $('calTitle').textContent = monthNames[m] + ' ' + y;
+  const daysInMonth = new Date(y, m + 1, 0).getDate();
+  const firstDow = (new Date(y, m, 1).getDay() + 6) % 7; // lunes = 0
+  const prefix = y + '-' + String(m + 1).padStart(2, '0') + '-';
+  const monthDays = Object.values(daily).filter(d => d.date.startsWith(prefix));
+  const maxAbs = Math.max(...monthDays.map(d => Math.abs(d.pnl)), 1);
+  let html = '<div class="cal-day empty"></div>'.repeat(firstDow);
+  for (let d = 1; d <= daysInMonth; d++) {
+    const key = prefix + String(d).padStart(2, '0');
+    const info = daily[key];
+    if (!info) { html += `<div class="cal-day"><span class="d">${d}</span></div>`; continue; }
+    const kind = info.pnl > 0 ? 'win' : info.pnl < 0 ? 'loss' : 'flat';
+    const a = (0.06 + 0.30 * Math.abs(info.pnl) / maxAbs).toFixed(2);
+    const bg = info.pnl > 0 ? `background:rgba(0,255,136,${a})` : info.pnl < 0 ? `background:rgba(255,46,77,${a})` : '';
+    html += `<div class="cal-day traded ${kind}" data-day="${key}" style="${bg}" title="${key}: ${money(info.pnl)} en ${info.n} operaciones">
+      <span class="d">${d}</span><span class="p">${money(info.pnl)}</span><span class="n">${info.n} ops</span></div>`;
+  }
+  $('calGrid').innerHTML = html;
+  document.querySelectorAll('#calGrid .cal-day.traded').forEach(el =>
+    el.onclick = () => {
+      $('dayPicker').value = el.dataset.day;
+      document.querySelector('#tabs button[data-view="dia"]').click();
+    });
+  const total = monthDays.reduce((a, d) => a + d.pnl, 0);
+  const best = monthDays.slice().sort((a, b) => b.pnl - a.pnl)[0];
+  const worst = monthDays.slice().sort((a, b) => a.pnl - b.pnl)[0];
+  const green = monthDays.filter(d => d.pnl > 0).length;
+  statCards($('calStats'), [
+    ['P&L del mes', money(total), cls(total)],
+    ['Días operados', monthDays.length],
+    ['Días verdes / rojos', green + ' / ' + (monthDays.length - green)],
+    ['Mejor día', best ? best.date.slice(8) + ': ' + money(best.pnl) : '—', 'pos'],
+    ['Peor día', worst ? worst.date.slice(8) + ': ' + money(worst.pnl) : '—', 'neg']
+  ]);
+}
+$('calPrev').onclick = () => { calCursor.setMonth(calCursor.getMonth() - 1); render(); };
+$('calNext').onclick = () => { calCursor.setMonth(calCursor.getMonth() + 1); render(); };
+
+// --- v2: Tendencia ---
+function renderTrend(trades) {
+  const errorDays = Object.entries(state.psychology)
+    .filter(([, p]) => (p.tags || []).length).map(([d]) => d);
+  const t = Stats.trend(trades, state.settings.capital, errorDays);
+  statCards($('trendStats'), [
+    ['Capital inicial', state.settings.capital + ' ' + state.settings.currency],
+    ['Dónde acabó (real)', t.finalReal.toFixed(2) + ' ' + state.settings.currency, cls(t.finalReal - state.settings.capital)],
+    ['Dónde iba (esperanza)', t.finalProj.toFixed(2) + ' ' + state.settings.currency],
+    ['Sin errores', t.finalClean.toFixed(2) + ' ' + state.settings.currency, cls(t.finalClean - t.finalReal)],
+    ['Precio de tus errores', money(t.finalClean - t.finalReal), cls(t.finalClean - t.finalReal)],
+    ['Operaciones excluidas', t.excluded + ' de ' + t.n]
+  ]);
+  Charts.multiLine($('trendChart'), [
+    { label: 'Real', color: '#3fb950', points: t.real },
+    { label: 'Dónde iba', color: '#8b949e', points: t.proj, dash: true },
+    { label: 'Sin errores', color: '#d29922', points: t.clean }
+  ]);
+}
+
+// --- v2: Montecarlo ---
+function renderMontecarloOptions(trades) {
+  const sel = $('mcStrategy'); const current = sel.value;
+  const strategies = [...new Set(trades.map(t => t.strategy).filter(Boolean))];
+  const symbols = [...new Set(trades.map(t => t.symbol).filter(Boolean))];
+  sel.innerHTML = '<option value="">Todas las operaciones</option>' +
+    strategies.map(x => `<option value="strategy:${x}">Estrategia: ${x}</option>`).join('') +
+    symbols.map(x => `<option value="symbol:${x}">Instrumento: ${x}</option>`).join('');
+  sel.value = current;
+}
+function runMontecarlo() {
+  const [kind, name] = ($('mcStrategy').value || '').split(':');
+  const trades = kind ? state.trades.filter(t => t[kind] === name) : state.trades;
+  const sims = +$('mcSims').value || 2000;
+  if (!trades.length) {
+    $('mcWarn').textContent = 'Sin operaciones para simular. Sube tu archivo o carga los datos de ejemplo.';
+    statCards($('mcStats'), []); return;
+  }
+  $('mcWarn').textContent = trades.length < 30
+    ? `⚠️ Muestra pequeña: ${trades.length} operaciones. Con menos de 30 el Montecarlo no es fiable; tómalo solo como orientación.`
+    : `Muestra: ${trades.length} operaciones, ${sims} simulaciones con reemplazo.`;
+  const mc = Stats.montecarlo(trades, state.settings.capital, sims);
+  const cur = ' ' + state.settings.currency;
+  statCards($('mcStats'), [
+    ['Capital final pesimista (p5)', mc.final.p5.toFixed(0) + cur, cls(mc.final.p5 - state.settings.capital)],
+    ['Capital final mediano (p50)', mc.final.p50.toFixed(0) + cur, cls(mc.final.p50 - state.settings.capital)],
+    ['Capital final optimista (p95)', mc.final.p95.toFixed(0) + cur, 'pos'],
+    ['Drawdown mediano', mc.dd.p50.toFixed(1) + ' %', 'neg'],
+    ['Drawdown malo (p95)', mc.dd.p95.toFixed(1) + ' %', 'neg'],
+    ['Prob. acabar en positivo', mc.probProfit.toFixed(0) + ' %'],
+    ['Prob. perder todo', mc.probRuin.toFixed(1) + ' %', mc.probRuin > 0 ? 'neg' : 'pos']
+  ]);
+  const real = Stats.equity(trades, state.settings.capital).map(p => p.bal);
+  Charts.fan($('mcChart'), mc.bands, real);
+}
+$('btnMontecarlo').onclick = runMontecarlo;
 
 // --- Psicología: etiquetas y guardado ---
 $('psyTags').innerHTML = TAGS.map(t =>

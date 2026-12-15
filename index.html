@@ -15,6 +15,9 @@
     <button data-view="analisis">Análisis</button>
     <button data-view="riesgo">Riesgo</button>
     <button data-view="psicologia">Psicología</button>
+    <button data-view="mes">Mes</button>
+    <button data-view="tendencia">Tendencia</button>
+    <button data-view="montecarlo">Montecarlo</button>
     <button data-view="semana">Semana</button>
     <button data-view="ajustes">Ajustes</button>
   </nav>
@@ -92,6 +95,59 @@
       <p id="psyMsg" class="msg"></p>
     </div>
     <div class="card"><h3>Historial</h3><div class="tablewrap"><table id="psyTable"></table></div></div>
+  </section>
+
+
+  <section id="view-mes" class="view hidden">
+    <div class="row wrap between">
+      <h2>Calendario mensual</h2>
+      <div class="row">
+        <button class="btn" id="calPrev">←</button>
+        <strong id="calTitle"></strong>
+        <button class="btn" id="calNext">→</button>
+      </div>
+    </div>
+    <div class="grid stats" id="calStats"></div>
+    <div class="card">
+      <div class="cal-head"><span>Lun</span><span>Mar</span><span>Mié</span><span>Jue</span><span>Vie</span><span>Sáb</span><span>Dom</span></div>
+      <div class="cal" id="calGrid"></div>
+      <p class="muted">Verde neón: día en positivo. Rojo neón: día en negativo. Cuanto más brilla, mayor el P&amp;L. Toca un día para verlo en detalle.</p>
+    </div>
+  </section>
+
+  <section id="view-tendencia" class="view hidden">
+    <h2>Tendencia de capital</h2>
+    <div class="grid stats" id="trendStats"></div>
+    <div class="card">
+      <canvas id="trendChart" height="280"></canvas>
+      <p class="muted"><strong>Real:</strong> tu curva de capital operación a operación.
+      <strong>Dónde iba:</strong> proyección recta con tu esperanza media por operación.
+      <strong>Sin errores:</strong> la misma curva excluyendo las operaciones de los días en los que
+      marcaste etiquetas de error en Psicología (FOMO, revancha, mover stop…); en esas operaciones
+      la línea queda plana. Es el precio aproximado de tus errores, no una promesa:
+      sin esos días también cambiaría tu operativa.</p>
+    </div>
+  </section>
+
+  <section id="view-montecarlo" class="view hidden">
+    <h2>Montecarlo de tus estrategias</h2>
+    <div class="card">
+      <div class="row wrap">
+        <label>Estrategia / instrumento
+          <select id="mcStrategy"><option value="">Todas las operaciones</option></select>
+        </label>
+        <label>Simulaciones
+          <select id="mcSims"><option>500</option><option selected>2000</option><option>5000</option></select>
+        </label>
+        <button class="btn primary" id="btnMontecarlo">Simular</button>
+      </div>
+      <p class="muted">Cada simulación sortea tus operaciones con reemplazo (pueden repetirse) en otro orden
+      y reconstruye la curva de capital. Así ves qué rango de capital final y de drawdown es probable
+      si tu ventaja se mantiene. No predice el futuro: mide tu riesgo con tu propio historial.</p>
+      <p id="mcWarn" class="msg"></p>
+    </div>
+    <div class="grid stats" id="mcStats"></div>
+    <div class="card"><h3>Abanico de curvas (percentiles 5-95)</h3><canvas id="mcChart" height="280"></canvas></div>
   </section>
 
   <section id="view-semana" class="view hidden">

@@ -49,6 +49,74 @@ const Stats = {
       g[k].n++; g[k].pnl += t.profit; if (t.profit > 0) g[k].wins++;
     });
     return Object.values(g).sort((a, b) => b.pnl - a.pnl);
+  },
+  dailyPnl(trades) {
+    const m = {};
+    trades.forEach(t => {
+      const d = t.date.slice(0, 10);
+      m[d] = m[d] || { date: d, pnl: 0, n: 0 };
+      m[d].pnl += t.profit; m[d].n++;
+    });
+    return m;
+  },
+  // Tendencia: curva real, proyección con la esperanza por operación (dónde iba)
+  // y curva sin errores (excluye operaciones de días con etiquetas de error en
+  // Psicología; el eje x es el número de operación, la línea queda plana en las excluidas).
+  trend(trades, capital, errorDays) {
+    const sorted = [...trades].sort((a, b) => new Date(a.date) - new Date(b.date));
+    const exp = sorted.length ? sorted.reduce((a, t) => a + t.profit, 0) / sorted.length : 0;
+    const err = new Set(errorDays || []);
+    let bal = capital, clean = capital, exclN = 0, exclPnl = 0;
+    const real = [capital], proj = [capital], cleanCurve = [capital];
+    sorted.forEach((t, i) => {
+      bal += t.profit; real.push(bal);
+      proj.push(capital + exp * (i + 1));
+      if (err.has(t.date.slice(0, 10))) { exclN++; exclPnl += t.profit; }
+      else clean += t.profit;
+      cleanCurve.push(clean);
+    });
+    return { real, proj, clean: cleanCurve, expectancy: exp,
+      finalReal: bal, finalProj: proj[proj.length - 1], finalClean: clean,
+      excluded: exclN, excludedPnl: exclPnl, n: sorted.length };
+  },
+  percentile(sortedArr, q) {
+    if (!sortedArr.length) return 0;
+    const i = Math.min(sortedArr.length - 1, Math.max(0, Math.floor(q * sortedArr.length)));
+    return sortedArr[i];
+  },
+  // Montecarlo: bootstrap con reemplazo. Cada simulación sortea n operaciones
+  // de tu historial (pueden repetirse) y reconstruye la curva. Mide qué rango
+  // de capital final y drawdown es probable si tu ventaja se mantiene.
+  montecarlo(trades, capital, sims, rng) {
+    sims = sims || 2000; rng = rng || Math.random;
+    const profits = trades.map(t => t.profit);
+    const n = profits.length;
+    if (!n) return null;
+    const finals = [], dds = [], paths = [];
+    for (let s = 0; s < sims; s++) {
+      let bal = capital, peak = capital, maxDD = 0;
+      const path = [capital];
+      for (let i = 0; i < n; i++) {
+        bal += profits[Math.floor(rng() * n)];
+        peak = Math.max(peak, bal);
+        if (peak > 0) maxDD = Math.max(maxDD, (peak - bal) / peak * 100);
+        path.push(bal);
+      }
+      finals.push(bal); dds.push(maxDD); paths.push(path);
+    }
+    finals.sort((a, b) => a - b); dds.sort((a, b) => a - b);
+    const bands = { p5: [], p50: [], p95: [] };
+    for (let i = 0; i <= n; i++) {
+      const col = paths.map(p => p[i]).sort((a, b) => a - b);
+      bands.p5.push(this.percentile(col, 0.05));
+      bands.p50.push(this.percentile(col, 0.50));
+      bands.p95.push(this.percentile(col, 0.95));
+    }
+    return { n, sims, bands,
+      final: { p5: this.percentile(finals, .05), p50: this.percentile(finals, .5), p95: this.percentile(finals, .95) },
+      dd: { p5: this.percentile(dds, .05), p50: this.percentile(dds, .5), p95: this.percentile(dds, .95) },
+      probProfit: finals.filter(f => f > capital).length / sims * 100,
+      probRuin: finals.filter(f => f <= 0).length / sims * 100 };
   }
 };
 if (typeof module !== 'undefined') module.exports = Stats;

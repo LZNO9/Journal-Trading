@@ -21,6 +21,19 @@ cuando quieras y borrarlo todo con un botón.
   día y calculadora de tamaño de posición.
 - **Psicología** — estado antes de operar, si seguiste tu plan, etiquetas de
   error (FOMO, revancha, mover stop, sobreoperar…) y nota del día.
+- **Mes (v2)** — calendario mensual con los días tradeados en verde/rojo
+  neón según el P&L diario, intensidad según la magnitud, total del mes,
+  mejor/peor día y clic en un día para ver su detalle.
+- **Tendencia (v2)** — curva real de capital, dónde iba (proyección con tu
+  esperanza media por operación), dónde acabó y dónde podría haber llevado
+  sin los errores etiquetados en Psicología: excluye las operaciones de los
+  días con etiquetas de error y pone precio aproximado a esos errores.
+- **Montecarlo (v2)** — miles de simulaciones sorteando tus operaciones con
+  reemplazo (bootstrap) para ver el rango probable de capital final y
+  drawdown (percentiles 5/50/95), abanico de curvas y probabilidad de acabar
+  en positivo. Puedes filtrar por estrategia (columna `estrategia`/`strategy`
+  en el CSV, opcional) o por instrumento. Con menos de 30 operaciones avisa
+  de que la muestra no es fiable.
 - **Revisión semanal automática** — resumen de la semana con un foco para la
   siguiente.
 - **Ajustes** — capital inicial, riesgo objetivo y moneda.
@@ -37,7 +50,7 @@ cuando quieras y borrarlo todo con un botón.
 5. El domingo, lee tu **Revisión semanal**.
 
 Columnas que entiende (en español o inglés): fecha, instrumento, dirección,
-entrada, salida, volumen y beneficio/P&L. Solo fecha y beneficio son
+entrada, salida, volumen, beneficio/P&L y, opcionalmente, estrategia. Solo fecha y beneficio son
 obligatorias. En `examples/operaciones-ejemplo.csv` tienes un archivo de
 muestra.
 

@@ -8,6 +8,7 @@ const Importer = {
     entry: ['entry','entrada','open price','precio apertura','entry price','price in','open'],
     exit: ['exit','salida','close price','precio cierre','exit price','price out','close'],
     volume: ['volume','volumen','lots','lotes','size','tamaño','quantity','cantidad','units'],
+    strategy: ['strategy','estrategia','setup','sistema','method','método'],
     profit: ['profit','beneficio','p&l','pnl','gain','resultado','net profit','profit/loss','ganancia']
   },
   parseCSV(text) {
@@ -70,7 +71,8 @@ const Importer = {
         symbol: String(r[map.symbol] ?? '—').toUpperCase(),
         direction: /sell|short|venta|corta/.test(dirRaw) ? 'VENTA' : 'COMPRA',
         entry: this.num(r[map.entry]), exit: this.num(r[map.exit]),
-        volume: this.num(r[map.volume]), profit
+        volume: this.num(r[map.volume]), profit,
+        strategy: map.strategy != null ? String(r[map.strategy] ?? '').trim() : ''
       });
     });
     return { trades, errors };

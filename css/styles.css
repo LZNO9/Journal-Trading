@@ -34,3 +34,18 @@ fieldset{border:1px solid var(--border);border-radius:8px;margin:12px 0}
 canvas{width:100%}
 footer{text-align:center;padding:24px}
 @media(max-width:640px){main{padding:12px}.stat .value{font-size:1.1rem}}
+
+.cal-head,.cal{display:grid;grid-template-columns:repeat(7,1fr);gap:6px}
+.cal-head span{text-align:center;color:var(--muted);font-size:.8rem;padding:4px 0}
+.cal-day{min-height:74px;border:1px solid var(--border);border-radius:10px;padding:6px;background:#0d1117;display:flex;flex-direction:column;gap:2px}
+.cal-day.empty{border:none;background:transparent}
+.cal-day .d{font-size:.8rem;color:var(--muted)}
+.cal-day .p{font-weight:800;font-size:.95rem;margin-top:auto}
+.cal-day .n{font-size:.72rem;color:var(--muted)}
+.cal-day.traded{cursor:pointer}
+.cal-day.win{border-color:#00ff88;color:#baffd9;box-shadow:0 0 12px rgba(0,255,136,.45),inset 0 0 18px rgba(0,255,136,.18)}
+.cal-day.win .p{color:#00ff88;text-shadow:0 0 8px rgba(0,255,136,.9)}
+.cal-day.loss{border-color:#ff2e4d;color:#ffd3da;box-shadow:0 0 12px rgba(255,46,77,.45),inset 0 0 18px rgba(255,46,77,.18)}
+.cal-day.loss .p{color:#ff2e4d;text-shadow:0 0 8px rgba(255,46,77,.9)}
+.cal-day.flat{border-color:#8b949e}
+@media(max-width:640px){.cal-day{min-height:58px;padding:4px}.cal-day .p{font-size:.78rem}.cal-day .n{display:none}}
