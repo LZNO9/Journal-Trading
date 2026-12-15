@@ -25,6 +25,7 @@
       <button data-view="riesgo"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M12 3l7 3v5c0 5-3.5 8-7 10-3.5-2-7-5-7-10V6z"/><path d="M9 12l2 2 4-4"/></svg>Riesgo</button>
       <button data-view="psicologia"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><circle cx="12" cy="12" r="9"/><path d="M8.5 14.5c1 1.2 2.2 1.8 3.5 1.8s2.5-.6 3.5-1.8M9 9.5h.01M15 9.5h.01"/></svg>Psicología</button>
       <button data-view="semana"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M5 4h14v16H5z"/><path d="M9 8h6M9 12h6M9 16h4"/></svg>Semana</button>
+      <button data-view="ia"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M12 3v3M12 18v3M3 12h3M18 12h3M5.6 5.6l2.1 2.1M16.3 16.3l2.1 2.1M18.4 5.6l-2.1 2.1M7.7 16.3l-2.1 2.1"/><circle cx="12" cy="12" r="3.2"/></svg>IA</button>
       <button data-view="ajustes"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><circle cx="12" cy="12" r="3"/><path d="M12 2v3M12 19v3M2 12h3M19 12h3M4.9 4.9l2.1 2.1M17 17l2.1 2.1M19.1 4.9L17 7M7 17l-2.1 2.1"/></svg>Ajustes</button>
     </div>
   </nav>
@@ -163,6 +164,62 @@
     <div class="card" id="weekReview"></div>
   </section>
 
+  <section id="view-ia" class="view hidden">
+    <h2>IA con tu propia clave</h2>
+    <div class="card">
+      <p class="muted">Este apartado es opcional y funciona con <strong>tu propia clave de API</strong>
+      (OpenAI, Anthropic o una pasarela compatible con OpenAI). La clave se guarda
+      <strong>solo en este navegador</strong> y solo se envía al proveedor que elijas, en el
+      análisis que tú lances. No hay servidor intermedio y nadie más la ve.
+      El coste de cada análisis corre de tu cuenta con ese proveedor.</p>
+      <p class="muted">A la IA se le manda un <strong>resumen compacto de agregados</strong>
+      (P&amp;L, winrate, errores, psicología…), no tu historial operación a operación.
+      Sin clave no se envía nada a ningún sitio y el resto del journal funciona igual.</p>
+      <div class="row wrap">
+        <label>Proveedor
+          <select id="aiProvider">
+            <option value="openai">OpenAI</option>
+            <option value="anthropic">Anthropic (Claude)</option>
+            <option value="compatible">Compatible con OpenAI (pasarela propia)</option>
+          </select>
+        </label>
+        <label id="aiBaseWrap" class="hidden">URL base de tu pasarela
+          <input type="url" id="aiBaseUrl" placeholder="https://tu-pasarela.example/v1" autocomplete="off">
+        </label>
+        <label>Modelo
+          <input type="text" id="aiModel" list="aiModels" placeholder="nombre del modelo" autocomplete="off">
+          <datalist id="aiModels"></datalist>
+        </label>
+      </div>
+      <label>Tu clave de API
+        <input type="password" id="aiKey" placeholder="Pega aquí tu clave (solo se guarda en este navegador)" autocomplete="off">
+      </label>
+      <p class="muted" id="aiHelp"></p>
+      <div class="row wrap">
+        <button class="btn primary" id="btnAiSave">Guardar clave en este navegador</button>
+        <button class="btn danger" id="btnAiWipe">Borrar clave</button>
+      </div>
+      <p id="aiCfgMsg" class="msg"></p>
+      <p class="muted">Nota honesta: algunos proveedores pueden bloquear llamadas directas desde el
+      navegador. Si te pasa, la opción «Compatible con OpenAI» con la URL de una pasarela
+      (OpenRouter, Groq, un proxy tuyo…) suele resolverlo.</p>
+    </div>
+    <div class="card">
+      <h3>Qué quieres que analice</h3>
+      <div class="row wrap">
+        <button class="btn" data-ai-task="operativa">Analizar mi operativa</button>
+        <button class="btn" data-ai-task="semana">Revisar mi semana</button>
+        <button class="btn" data-ai-task="patrones">Detectar patrones de errores</button>
+      </div>
+      <label>O pregunta libre sobre tus datos
+        <textarea id="aiQuestion" rows="3" placeholder="P. ej.: ¿qué día de la semana me va peor y por qué puede ser?"></textarea>
+      </label>
+      <button class="btn primary" id="btnAiAsk">Preguntar a la IA</button>
+      <p id="aiMsg" class="msg"></p>
+      <div id="aiOut" class="ai-out hidden"></div>
+    </div>
+  </section>
+
   <section id="view-ajustes" class="view hidden">
     <h2>Ajustes</h2>
     <div class="card">
@@ -184,6 +241,7 @@
 <script src="js/importer.js"></script>
 <script src="js/stats.js"></script>
 <script src="js/charts.js"></script>
+<script src="js/ai.js"></script>
 <script src="js/app.js"></script>
 </body>
 </html>

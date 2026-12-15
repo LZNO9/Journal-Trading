@@ -34,6 +34,19 @@ cuando quieras y borrarlo todo con un botón.
   en positivo. Puedes filtrar por estrategia (columna `estrategia`/`strategy`
   en el CSV, opcional) o por instrumento. Con menos de 30 operaciones avisa
   de que la muestra no es fiable.
+- **IA con tu propia clave (BYOK)** — apartado opcional para quien tenga
+  clave de API de **OpenAI**, **Anthropic (Claude)** o una **pasarela
+  compatible con OpenAI** (URL base configurable: OpenRouter, Groq, un proxy
+  propio…). Eliges proveedor y modelo, pegas tu clave y se guarda **solo en
+  tu navegador**; solo se envía al proveedor elegido, en el análisis que tú
+  lances, y el coste corre de tu cuenta. Funciones: analizar tu operativa,
+  revisar tu semana, detectar patrones de errores y pregunta libre. A la IA
+  se le manda un **resumen compacto de agregados** (P&L, winrate, errores,
+  psicología…), no tu historial operación a operación. Sin clave no se envía
+  nada y el resto del journal funciona igual. Botón para borrar la clave;
+  «Borrar mis datos» también la borra, y la copia JSON exportada **no** la
+  incluye. Nota: algunos proveedores pueden bloquear llamadas directas
+  desde el navegador (CORS); la pasarela compatible suele resolverlo.
 - **Revisión semanal automática** — resumen de la semana con un foco para la
   siguiente.
 - **Ajustes** — capital inicial, riesgo objetivo y moneda.

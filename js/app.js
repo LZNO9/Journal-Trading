@@ -121,7 +121,7 @@ $('importJson').addEventListener('change', async e => {
 });
 $('btnWipe').onclick = () => {
   if (confirm('¿Borrar todas tus operaciones, psicología y ajustes de este navegador?')) {
-    Store.wipe(); state = Store.load(); render();
+    Store.wipe(); AI.wipe(); aiCfg = AI.load(); state = Store.load(); render(); renderAiCfg();
     $('importMsg').textContent = 'Datos borrados.';
   }
 };
@@ -367,4 +367,76 @@ $('btnSettings').onclick = () => {
   Store.save(state); $('setMsg').textContent = 'Ajustes guardados.'; render();
 };
 $('dayPicker').addEventListener('change', render);
+
+// --- IA con tu propia clave (BYOK) ---
+let aiCfg = AI.load();
+function renderAiCfg() {
+  $('aiProvider').value = aiCfg.provider || 'openai';
+  $('aiBaseUrl').value = aiCfg.baseUrl || '';
+  $('aiModel').value = aiCfg.model || AI.PROVIDERS[aiCfg.provider || 'openai'].model || '';
+  $('aiKey').value = aiCfg.apiKey || '';
+  $('aiBaseWrap').classList.toggle('hidden', $('aiProvider').value !== 'compatible');
+  $('aiHelp').textContent = AI.PROVIDERS[$('aiProvider').value].help;
+  $('aiModels').innerHTML = AI.PROVIDERS[$('aiProvider').value].models
+    .map(m => `<option value="${m}">`).join('');
+  $('aiCfgMsg').textContent = aiCfg.apiKey
+    ? 'Clave guardada en este navegador para ' + AI.PROVIDERS[aiCfg.provider].label + '.'
+    : 'Sin clave todavía: elige proveedor, pega tu clave y guarda. Sin clave no se envía nada.';
+}
+$('aiProvider').addEventListener('change', () => {
+  aiCfg.provider = $('aiProvider').value;
+  aiCfg.model = AI.PROVIDERS[aiCfg.provider].model || '';
+  renderAiCfg();
+});
+$('btnAiSave').onclick = () => {
+  aiCfg = {
+    provider: $('aiProvider').value,
+    apiKey: $('aiKey').value.trim(),
+    baseUrl: $('aiBaseUrl').value.trim(),
+    model: $('aiModel').value.trim()
+  };
+  if (!aiCfg.apiKey) { $('aiCfgMsg').textContent = 'Pega primero tu clave de API.'; return; }
+  if (aiCfg.provider === 'compatible' && !aiCfg.baseUrl) {
+    $('aiCfgMsg').textContent = 'Con pasarela propia hace falta la URL base.'; return;
+  }
+  AI.save(aiCfg);
+  $('aiCfgMsg').textContent = 'Guardada solo en este navegador. El coste de cada análisis corre de tu cuenta con ' +
+    AI.PROVIDERS[aiCfg.provider].label + '.';
+};
+$('btnAiWipe').onclick = () => {
+  AI.wipe(); aiCfg = AI.load(); renderAiCfg();
+  $('aiCfgMsg').textContent = 'Clave borrada de este navegador.';
+};
+async function runAi(task, question) {
+  const out = $('aiOut');
+  if (!state.trades.length) {
+    $('aiMsg').textContent = 'Aún no hay operaciones que analizar. Sube tu archivo o carga los datos de ejemplo.';
+    return;
+  }
+  const summary = task === 'semana' ? AI.buildWeekSummary(state, Stats) : AI.buildSummary(state, Stats);
+  const instruction = question
+    ? 'Pregunta del trader sobre sus datos: ' + question
+    : AI.PROMPTS[task];
+  const userText = instruction + '\n\nAgregados de mi journal (JSON):\n' + JSON.stringify(summary);
+  $('aiMsg').textContent = 'Consultando a ' + AI.PROVIDERS[aiCfg.provider].label + ' con tu clave…';
+  out.classList.add('hidden');
+  try {
+    const text = await AI.ask(aiCfg, AI.SYSTEM, userText);
+    out.textContent = text;
+    out.classList.remove('hidden');
+    $('aiMsg').textContent = 'Análisis de ' + AI.PROVIDERS[aiCfg.provider].label +
+      ' (' + (aiCfg.model || AI.PROVIDERS[aiCfg.provider].model) + '), con agregados de tu journal.';
+  } catch (e) {
+    $('aiMsg').textContent = e.message;
+  }
+}
+document.querySelectorAll('[data-ai-task]').forEach(b =>
+  b.onclick = () => runAi(b.dataset.aiTask));
+$('btnAiAsk').onclick = () => {
+  const q = $('aiQuestion').value.trim();
+  if (!q) { $('aiMsg').textContent = 'Escribe tu pregunta o usa uno de los análisis de arriba.'; return; }
+  runAi('libre', q);
+};
+renderAiCfg();
+
 render();

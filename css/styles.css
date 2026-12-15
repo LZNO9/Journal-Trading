@@ -221,3 +221,10 @@ footer{text-align:center;padding:28px 16px 36px;color:var(--faint);font-size:.85
   .btn{padding:10px 13px}
 }
 @media(max-width:400px){.grid.stats{grid-template-columns:1fr 1fr}.stat .value{font-size:1.12rem}}
+
+/* ---------- IA (BYOK) ---------- */
+.ai-out{
+  margin-top:14px;padding:16px 18px;border:1px solid var(--border-strong);
+  border-radius:var(--radius-sm);background:rgba(124,108,255,.07);
+  white-space:pre-wrap;line-height:1.55;font-size:.95rem;color:var(--text);
+}
