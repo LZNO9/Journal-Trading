@@ -38,6 +38,14 @@ cuando quieras y borrarlo todo con un botón.
   siguiente.
 - **Ajustes** — capital inicial, riesgo objetivo y moneda.
 - Datos de ejemplo con un botón, para probarlo sin archivo.
+- **Diseño (v3)** — rediseño visual completo: barra lateral con iconos
+  (en móvil se convierte en navegación superior deslizable), tarjetas KPI
+  grandes con acento verde/rojo según el signo, tema oscuro premium con
+  acentos neón coherentes con el calendario, gráficos con rejilla suave,
+  relleno degradado y tooltip al pasar el ratón o tocar, zona de subida
+  con arrastrar y soltar, estados vacíos cuidados y micro-interacciones
+  sutiles. Sin librerías ni CDN: sigue funcionando offline y tus datos
+  guardados de versiones anteriores se conservan tal cual.
 
 ## Cómo usarlo
 

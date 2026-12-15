@@ -65,6 +65,21 @@ function renderMapping() {
   };
 }
 
+// Arrastrar y soltar el CSV sobre la zona de subida
+const importerEl = $('importer');
+['dragenter', 'dragover'].forEach(ev => importerEl.addEventListener(ev, e => {
+  e.preventDefault(); importerEl.classList.add('drag');
+}));
+['dragleave', 'drop'].forEach(ev => importerEl.addEventListener(ev, e => {
+  e.preventDefault(); importerEl.classList.remove('drag');
+}));
+importerEl.addEventListener('drop', e => {
+  const file = e.dataTransfer.files[0]; if (!file) return;
+  const dt = new DataTransfer(); dt.items.add(file);
+  $('fileInput').files = dt.files;
+  $('fileInput').dispatchEvent(new Event('change'));
+});
+
 // --- Datos de ejemplo, exportar/importar, borrar ---
 $('btnSample').onclick = () => {
   const syms = ['EURUSD', 'GBPUSD', 'XAUUSD', 'US500'];
@@ -114,7 +129,7 @@ $('btnWipe').onclick = () => {
 // --- Render de vistas ---
 function statCards(el, items) {
   el.innerHTML = items.map(([label, value, c]) =>
-    `<div class="stat"><div class="label">${label}</div><div class="value ${c || ''}">${value}</div></div>`).join('');
+    `<div class="stat ${c === 'pos' ? 'up' : c === 'neg' ? 'down' : ''}"><div class="label">${label}</div><div class="value ${c || ''}">${value}</div></div>`).join('');
 }
 function render() {
   const trades = state.trades;
@@ -130,7 +145,7 @@ function render() {
   ]);
   $('dayTable').innerHTML = '<tr><th>Hora</th><th>Instrumento</th><th>Dirección</th><th>Entrada</th><th>Salida</th><th>Volumen</th><th>P&L</th></tr>' +
     (day.map(t => `<tr><td>${t.date.slice(11, 16)}</td><td>${t.symbol}</td><td>${t.direction}</td><td>${t.entry ?? '—'}</td><td>${t.exit ?? '—'}</td><td>${t.volume ?? '—'}</td><td class="${cls(t.profit)}">${money(t.profit)}</td></tr>`).join('') ||
-     '<tr><td colspan="7" class="muted">Sin operaciones ese día. Sube tu archivo o carga los datos de ejemplo.</td></tr>');
+     '<tr><td colspan="7" class="empty-state"><span class="big">🕯️</span>Sin operaciones ese día.<br>Sube tu archivo o carga los datos de ejemplo para verlo en acción.</td></tr>');
   // Análisis
   const s = Stats.summary(trades);
   statCards($('allStats'), [
@@ -160,7 +175,7 @@ function render() {
   }).filter(x => x.days).sort((a, b) => a.pnl - b.pnl);
   $('byTag').innerHTML = '<tr><th>Etiqueta</th><th>Días</th><th>P&L esos días</th></tr>' +
     (tagPnl.map(x => `<tr><td>${x.tag}</td><td>${x.days}</td><td class="${cls(x.pnl)}">${money(x.pnl)}</td></tr>`).join('') ||
-     '<tr><td colspan="3" class="muted">Etiqueta tus errores en Psicología para ver cuáles te cuestan más.</td></tr>');
+     '<tr><td colspan="3" class="empty-state"><span class="big">🧠</span>Etiqueta tus errores en Psicología<br>para ver cuáles te cuestan más.</td></tr>');
   // Riesgo
   const dd = Stats.drawdown(trades, state.settings.capital);
   const worstDay = Stats.groupBy(trades, t => dayKey(t.date)).sort((a, b) => a.pnl - b.pnl)[0];
@@ -177,7 +192,7 @@ function render() {
   $('psyTable').innerHTML = '<tr><th>Fecha</th><th>Estado</th><th>Plan</th><th>Etiquetas</th><th>Nota</th></tr>' +
     (Object.entries(state.psychology).sort().reverse().map(([d, p]) =>
       `<tr><td>${d}</td><td>${p.mood || '—'}</td><td>${p.plan || '—'}</td><td>${(p.tags || []).join(', ')}</td><td>${p.note || ''}</td></tr>`).join('') ||
-     '<tr><td colspan="5" class="muted">Aún sin registros.</td></tr>');
+     '<tr><td colspan="5" class="empty-state"><span class="big">📓</span>Aún sin registros.<br>Un minuto al cerrar el día y tu yo del domingo te lo agradece.</td></tr>');
   renderCalendar(trades);
   renderTrend(trades);
   renderMontecarloOptions(trades);
@@ -209,7 +224,7 @@ function renderWeek(trades) {
     <p><strong>Disciplina:</strong> plan seguido ${planOk} de ${psyDays.length} días registrados.
     ${topTag ? `<strong>Error más repetido:</strong> ${topTag[0]} (${topTag[1]} días).` : ''}</p>
     <p><strong>Foco para la semana que viene:</strong> ${topTag ? `reducir «${topTag[0]}» a la mitad` : s.pnl >= 0 ? 'mantener el plan y el tamaño' : 'revisar las operaciones perdedoras antes de subir tamaño'}.</p>`
-    : '<p class="muted">Sin operaciones esta semana todavía.</p>';
+    : '<p class="empty-state"><span class="big">📅</span>Sin operaciones esta semana todavía.</p>';
 }
 
 // --- v2: Calendario mensual neón ---
@@ -232,11 +247,11 @@ function renderCalendar(trades) {
   for (let d = 1; d <= daysInMonth; d++) {
     const key = prefix + String(d).padStart(2, '0');
     const info = daily[key];
-    if (!info) { html += `<div class="cal-day"><span class="d">${d}</span></div>`; continue; }
+    if (!info) { html += `<div class="cal-day${key === today() ? ' today' : ''}"><span class="d">${d}</span></div>`; continue; }
     const kind = info.pnl > 0 ? 'win' : info.pnl < 0 ? 'loss' : 'flat';
     const a = (0.06 + 0.30 * Math.abs(info.pnl) / maxAbs).toFixed(2);
     const bg = info.pnl > 0 ? `background:rgba(0,255,136,${a})` : info.pnl < 0 ? `background:rgba(255,46,77,${a})` : '';
-    html += `<div class="cal-day traded ${kind}" data-day="${key}" style="${bg}" title="${key}: ${money(info.pnl)} en ${info.n} operaciones">
+    html += `<div class="cal-day traded ${kind}${key === today() ? ' today' : ''}" data-day="${key}" style="${bg}" title="${key}: ${money(info.pnl)} en ${info.n} operaciones">
       <span class="d">${d}</span><span class="p">${money(info.pnl)}</span><span class="n">${info.n} ops</span></div>`;
   }
   $('calGrid').innerHTML = html;
@@ -274,9 +289,9 @@ function renderTrend(trades) {
     ['Operaciones excluidas', t.excluded + ' de ' + t.n]
   ]);
   Charts.multiLine($('trendChart'), [
-    { label: 'Real', color: '#3fb950', points: t.real },
-    { label: 'Dónde iba', color: '#8b949e', points: t.proj, dash: true },
-    { label: 'Sin errores', color: '#d29922', points: t.clean }
+    { label: 'Real', color: '#00e887', points: t.real },
+    { label: 'Dónde iba', color: '#93a3ba', points: t.proj, dash: true },
+    { label: 'Sin errores', color: '#ffb224', points: t.clean }
   ]);
 }
 
