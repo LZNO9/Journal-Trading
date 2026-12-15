@@ -1,0 +1,124 @@
+<!DOCTYPE html>
+<html lang="es">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>Journal de Trading — Diario de operaciones</title>
+<meta name="description" content="Journal de trading gratuito y privado: importa el archivo de tu bróker, analiza tu día, tu riesgo y tu psicología. Tus datos nunca salen de tu navegador.">
+<link rel="stylesheet" href="css/styles.css">
+</head>
+<body>
+<header class="topbar">
+  <div class="brand"><span class="logo">▦</span> Journal de Trading</div>
+  <nav class="tabs" id="tabs">
+    <button data-view="dia" class="active">Día</button>
+    <button data-view="analisis">Análisis</button>
+    <button data-view="riesgo">Riesgo</button>
+    <button data-view="psicologia">Psicología</button>
+    <button data-view="semana">Semana</button>
+    <button data-view="ajustes">Ajustes</button>
+  </nav>
+</header>
+
+<main>
+  <section class="importer card">
+    <h2>Subir archivo del día</h2>
+    <p class="muted">CSV exportado de tu bróker (MT4/MT5, cTrader, TradingView…). Si tienes Excel (.xlsx), expórtalo primero a CSV. Tus datos se guardan solo en este navegador.</p>
+    <div class="row wrap">
+      <label class="btn primary">📂 Elegir archivo CSV<input type="file" id="fileInput" accept=".csv,.txt" hidden></label>
+      <button class="btn" id="btnSample">Cargar datos de ejemplo</button>
+      <button class="btn" id="btnExport">Exportar copia (JSON)</button>
+      <label class="btn">Importar copia<input type="file" id="importJson" accept=".json" hidden></label>
+      <button class="btn danger" id="btnWipe">Borrar mis datos</button>
+    </div>
+    <div id="mapping" class="mapping hidden"></div>
+    <div id="preview" class="preview hidden"></div>
+    <p id="importMsg" class="msg"></p>
+  </section>
+
+  <section id="view-dia" class="view">
+    <div class="row wrap between">
+      <h2>Día</h2>
+      <input type="date" id="dayPicker">
+    </div>
+    <div class="grid stats" id="dayStats"></div>
+    <div class="card"><h3>Operaciones del día</h3><div class="tablewrap"><table id="dayTable"></table></div></div>
+  </section>
+
+  <section id="view-analisis" class="view hidden">
+    <h2>Análisis</h2>
+    <div class="grid stats" id="allStats"></div>
+    <div class="card"><h3>Curva de capital</h3><canvas id="equityChart" height="220"></canvas></div>
+    <div class="grid two">
+      <div class="card"><h3>Por instrumento</h3><div class="tablewrap"><table id="bySymbol"></table></div></div>
+      <div class="card"><h3>Por hora</h3><canvas id="hourChart" height="200"></canvas></div>
+      <div class="card"><h3>Por día de la semana</h3><canvas id="dowChart" height="200"></canvas></div>
+      <div class="card"><h3>Errores más caros</h3><div class="tablewrap"><table id="byTag"></table></div></div>
+    </div>
+  </section>
+
+  <section id="view-riesgo" class="view hidden">
+    <h2>Riesgo y dinero</h2>
+    <div class="grid stats" id="riskStats"></div>
+    <div class="card">
+      <h3>Calculadora de tamaño de posición</h3>
+      <div class="row wrap">
+        <label>Capital <input type="number" id="calcCapital" step="any"></label>
+        <label>Riesgo % <input type="number" id="calcRisk" step="any"></label>
+        <label>Distancia al stop (pips/puntos) <input type="number" id="calcStop" step="any"></label>
+        <label>Valor por pip y lote <input type="number" id="calcPip" step="any" value="10"></label>
+        <button class="btn primary" id="btnCalc">Calcular</button>
+      </div>
+      <p id="calcOut" class="msg"></p>
+    </div>
+  </section>
+
+  <section id="view-psicologia" class="view hidden">
+    <h2>Psicología del día</h2>
+    <div class="card">
+      <div class="row wrap between"><label>Fecha <input type="date" id="psyDate"></label></div>
+      <label>Estado antes de operar
+        <select id="psyMood">
+          <option value="">—</option><option>Tranquilo</option><option>Concentrado</option>
+          <option>Cansado</option><option>Estresado</option><option>Eufórico</option><option>Con prisa</option>
+        </select>
+      </label>
+      <label>¿Seguiste tu plan?
+        <select id="psyPlan"><option value="">—</option><option value="si">Sí</option><option value="parcial">Parcialmente</option><option value="no">No</option></select>
+      </label>
+      <fieldset><legend>Errores de hoy (etiquetas)</legend><div class="row wrap" id="psyTags"></div></fieldset>
+      <label>Nota del día<textarea id="psyNote" rows="4" placeholder="Qué pasó, qué aprendiste, qué harás mañana…"></textarea></label>
+      <button class="btn primary" id="btnPsySave">Guardar psicología</button>
+      <p id="psyMsg" class="msg"></p>
+    </div>
+    <div class="card"><h3>Historial</h3><div class="tablewrap"><table id="psyTable"></table></div></div>
+  </section>
+
+  <section id="view-semana" class="view hidden">
+    <h2>Revisión semanal automática</h2>
+    <div class="card" id="weekReview"></div>
+  </section>
+
+  <section id="view-ajustes" class="view hidden">
+    <h2>Ajustes</h2>
+    <div class="card">
+      <label>Capital inicial <input type="number" id="setCapital" step="any"></label>
+      <label>Riesgo objetivo por operación (%) <input type="number" id="setRisk" step="any"></label>
+      <label>Moneda
+        <select id="setCurrency"><option>€</option><option>$</option><option>£</option></select>
+      </label>
+      <button class="btn primary" id="btnSettings">Guardar ajustes</button>
+      <p id="setMsg" class="msg"></p>
+    </div>
+  </section>
+</main>
+
+<footer class="muted">Journal de Trading · Tus datos viven solo en tu navegador · Sin cuentas, sin servidor, sin rastreo.</footer>
+
+<script src="js/storage.js"></script>
+<script src="js/importer.js"></script>
+<script src="js/stats.js"></script>
+<script src="js/charts.js"></script>
+<script src="js/app.js"></script>
+</body>
+</html>

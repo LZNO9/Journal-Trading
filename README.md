@@ -1,0 +1,80 @@
+# Journal de Trading
+
+Journal de trading gratuito, sencillo y completo, pensado para comunidades de traders.
+Sube el archivo del día de tu bróker y analiza tu operativa, tu riesgo y tu psicología.
+
+**Privacidad total:** no hay servidor ni cuentas. Tus datos se guardan solo en tu
+navegador (localStorage). Nadie más los ve. Puedes exportar una copia en JSON
+cuando quieras y borrarlo todo con un botón.
+
+## Qué incluye
+
+- **Importador CSV flexible** — detecta las columnas habituales de MT4/MT5,
+  cTrader, TradingView y otros brókers; si no las detecta, las mapeas a mano.
+  Vista previa antes de guardar y sin duplicados al reimportar.
+- **Día** — P&L del día, ganadoras/perdedoras, winrate, mejor y peor
+  operación, racha y tabla de operaciones.
+- **Análisis** — curva de capital, profit factor, R medio, esperanza por
+  operación, resultado por instrumento, por hora y por día de la semana, y
+  ranking de errores más caros.
+- **Riesgo y dinero** — capital, drawdown máximo, pérdida media real, peor
+  día y calculadora de tamaño de posición.
+- **Psicología** — estado antes de operar, si seguiste tu plan, etiquetas de
+  error (FOMO, revancha, mover stop, sobreoperar…) y nota del día.
+- **Revisión semanal automática** — resumen de la semana con un foco para la
+  siguiente.
+- **Ajustes** — capital inicial, riesgo objetivo y moneda.
+- Datos de ejemplo con un botón, para probarlo sin archivo.
+
+## Cómo usarlo
+
+1. Abre la página del journal.
+2. Exporta el historial de operaciones de tu bróker a CSV
+   (si es Excel `.xlsx`, ábrelo y guárdalo como CSV).
+3. Pulsa **«Elegir archivo CSV»**, revisa las columnas y la vista previa,
+   y guarda.
+4. Al cerrar el día, rellena **Psicología** en un minuto.
+5. El domingo, lee tu **Revisión semanal**.
+
+Columnas que entiende (en español o inglés): fecha, instrumento, dirección,
+entrada, salida, volumen y beneficio/P&L. Solo fecha y beneficio son
+obligatorias. En `examples/operaciones-ejemplo.csv` tienes un archivo de
+muestra.
+
+## Publicarlo en GitHub Pages (para administradores)
+
+1. Crea un repositorio nuevo en GitHub, por ejemplo `journal-trading`.
+2. Sube todo el contenido de esta carpeta a la rama `main`
+   (botón *Add file → Upload files*, o `git push` si usas Git).
+3. En el repositorio ve a **Settings → Pages** y en *Branch* elige
+   `main` y carpeta `/ (root)`. Guarda.
+4. En un minuto tu journal estará en
+   `https://TU-USUARIO.github.io/journal-trading/` — comparte ese enlace
+   con tu comunidad.
+
+No necesita instalación, ni build, ni dependencias: HTML, CSS y JavaScript
+vanilla. Funciona también abriendo `index.html` directamente en el ordenador.
+
+## Estructura del proyecto
+
+```
+index.html          Página principal y vistas
+css/styles.css      Diseño (oscuro, responsive)
+js/storage.js       Guardado local en el navegador
+js/importer.js      Importador CSV flexible
+js/stats.js         Cálculos: P&L, winrate, profit factor, drawdown…
+js/charts.js        Gráficos con canvas, sin librerías
+js/app.js           Interfaz y lógica de las vistas
+examples/           CSV de ejemplo
+```
+
+## Limitaciones conocidas
+
+- Los datos viven en un solo navegador: si cambias de dispositivo, exporta la
+  copia JSON e impórtala allí. Borrar los datos del navegador los elimina.
+- Excel `.xlsx` no se lee directamente: expórtalo a CSV primero.
+- No hay cuentas ni sincronización entre usuarios; cada uno ve solo lo suyo.
+
+## Licencia
+
+MIT — úsalo, compártelo y modifícalo libremente. Ver `LICENSE`.
