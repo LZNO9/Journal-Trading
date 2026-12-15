@@ -371,21 +371,28 @@ $('dayPicker').addEventListener('change', render);
 // --- IA con tu propia clave (BYOK) ---
 let aiCfg = AI.load();
 function renderAiCfg() {
+  if (!$('aiProvider').options.length) {
+    $('aiProvider').innerHTML = Object.entries(AI.PROVIDERS)
+      .map(([k, v]) => `<option value="${k}">${v.label}</option>`).join('');
+  }
+  if (!AI.PROVIDERS[aiCfg.provider]) aiCfg.provider = 'openai';
   $('aiProvider').value = aiCfg.provider || 'openai';
-  $('aiBaseUrl').value = aiCfg.baseUrl || '';
+  $('aiBaseUrl').value = aiCfg.baseUrl || AI.PROVIDERS[aiCfg.provider].baseUrl || '';
   $('aiModel').value = aiCfg.model || AI.PROVIDERS[aiCfg.provider || 'openai'].model || '';
   $('aiKey').value = aiCfg.apiKey || '';
-  $('aiBaseWrap').classList.toggle('hidden', $('aiProvider').value !== 'compatible');
   $('aiHelp').textContent = AI.PROVIDERS[$('aiProvider').value].help;
   $('aiModels').innerHTML = AI.PROVIDERS[$('aiProvider').value].models
     .map(m => `<option value="${m}">`).join('');
   $('aiCfgMsg').textContent = aiCfg.apiKey
     ? 'Clave guardada en este navegador para ' + AI.PROVIDERS[aiCfg.provider].label + '.'
-    : 'Sin clave todavía: elige proveedor, pega tu clave y guarda. Sin clave no se envía nada.';
+    : (AI.PROVIDERS[aiCfg.provider].keyOptional
+      ? 'Proveedor local: no necesita clave. Guarda y analiza.'
+      : 'Sin clave todavía: elige proveedor, pega tu clave y guarda. Sin clave no se envía nada.');
 }
 $('aiProvider').addEventListener('change', () => {
   aiCfg.provider = $('aiProvider').value;
   aiCfg.model = AI.PROVIDERS[aiCfg.provider].model || '';
+  aiCfg.baseUrl = AI.PROVIDERS[aiCfg.provider].baseUrl || '';
   renderAiCfg();
 });
 $('btnAiSave').onclick = () => {
@@ -395,10 +402,11 @@ $('btnAiSave').onclick = () => {
     baseUrl: $('aiBaseUrl').value.trim(),
     model: $('aiModel').value.trim()
   };
-  if (!aiCfg.apiKey) { $('aiCfgMsg').textContent = 'Pega primero tu clave de API.'; return; }
-  if (aiCfg.provider === 'compatible' && !aiCfg.baseUrl) {
-    $('aiCfgMsg').textContent = 'Con pasarela propia hace falta la URL base.'; return;
+  if (!aiCfg.apiKey && !AI.PROVIDERS[aiCfg.provider].keyOptional) {
+    $('aiCfgMsg').textContent = 'Pega primero tu clave de API.'; return;
   }
+  if (!aiCfg.baseUrl) { $('aiCfgMsg').textContent = 'Hace falta la URL base del proveedor.'; return; }
+  if (!aiCfg.model) { $('aiCfgMsg').textContent = 'Escribe el nombre del modelo.'; return; }
   AI.save(aiCfg);
   $('aiCfgMsg').textContent = 'Guardada solo en este navegador. El coste de cada análisis corre de tu cuenta con ' +
     AI.PROVIDERS[aiCfg.provider].label + '.';

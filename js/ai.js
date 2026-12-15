@@ -7,27 +7,48 @@
 const AI = {
   KEY: 'journalTradingAI',
   PROVIDERS: {
-    openai: {
-      label: 'OpenAI',
-      baseUrl: 'https://api.openai.com/v1',
-      model: 'gpt-4o-mini',
-      models: ['gpt-4o-mini', 'gpt-4o', 'gpt-4.1-mini'],
-      help: 'Crea tu clave en platform.openai.com → API keys. Necesitas saldo en tu cuenta de OpenAI; el coste de cada análisis corre de tu cuenta.'
-    },
-    anthropic: {
-      label: 'Anthropic (Claude)',
-      baseUrl: 'https://api.anthropic.com/v1',
-      model: 'claude-sonnet-4-5',
-      models: ['claude-sonnet-4-5', 'claude-haiku-4-5', 'claude-opus-4-5'],
-      help: 'Crea tu clave en console.anthropic.com → API keys. Necesitas saldo en tu cuenta de Anthropic; el coste de cada análisis corre de tu cuenta.'
-    },
-    compatible: {
-      label: 'Compatible con OpenAI (pasarela propia)',
-      baseUrl: '',
-      model: '',
-      models: [],
-      help: 'Para pasarelas y proveedores compatibles con la API de OpenAI (OpenRouter, Groq, un proxy propio…). Escribe la URL base de tu pasarela (p. ej. https://openrouter.ai/api/v1), tu clave y el nombre del modelo tal como lo pide tu proveedor.'
-    }
+    openai: { label:'OpenAI', baseUrl:'https://api.openai.com/v1', model:'gpt-4o-mini',
+      models:['gpt-4o-mini','gpt-4o','gpt-4.1-mini'],
+      help:'Clave en platform.openai.com → API keys. Necesitas saldo; el coste corre de tu cuenta.' },
+    anthropic: { label:'Anthropic (Claude)', baseUrl:'https://api.anthropic.com/v1', model:'claude-sonnet-4-5',
+      models:['claude-sonnet-4-5','claude-haiku-4-5','claude-opus-4-5'],
+      help:'Clave en console.anthropic.com → API keys. Necesitas saldo; el coste corre de tu cuenta.' },
+    gemini: { label:'Google Gemini', baseUrl:'https://generativelanguage.googleapis.com/v1beta/openai', model:'gemini-2.5-flash',
+      models:['gemini-2.5-flash','gemini-2.5-pro'],
+      help:'Clave gratuita o de pago en Google AI Studio (aistudio.google.com → Get API key). Endpoint compatible con OpenAI de Google.' },
+    xai: { label:'xAI (Grok)', baseUrl:'https://api.x.ai/v1', model:'grok-4',
+      models:['grok-4','grok-4-fast','grok-3-mini'],
+      help:'Clave en console.x.ai → API Keys. Necesitas saldo; el coste corre de tu cuenta.' },
+    deepseek: { label:'DeepSeek', baseUrl:'https://api.deepseek.com', model:'deepseek-chat',
+      models:['deepseek-chat','deepseek-reasoner'],
+      help:'Clave en platform.deepseek.com → API keys. Ojo: su URL base va sin /v1.' },
+    mistral: { label:'Mistral', baseUrl:'https://api.mistral.ai/v1', model:'mistral-large-latest',
+      models:['mistral-large-latest','mistral-medium-latest','mistral-small-latest'],
+      help:'Clave en console.mistral.ai → API Keys. Necesitas saldo o plan; el coste corre de tu cuenta.' },
+    groq: { label:'Groq', baseUrl:'https://api.groq.com/openai/v1', model:'llama-3.3-70b-versatile',
+      models:['llama-3.3-70b-versatile','llama-3.1-8b-instant'],
+      help:'Clave en console.groq.com → API Keys. Tiene nivel gratuito con límites.' },
+    openrouter: { label:'OpenRouter', baseUrl:'https://openrouter.ai/api/v1', model:'openai/gpt-4o-mini',
+      models:['openai/gpt-4o-mini','anthropic/claude-sonnet-4.5','google/gemini-2.5-flash','deepseek/deepseek-chat'],
+      help:'Una clave para muchos modelos: openrouter.ai → Keys. El modelo se escribe como proveedor/modelo.' },
+    together: { label:'Together AI', baseUrl:'https://api.together.xyz/v1', model:'meta-llama/Llama-3.3-70B-Instruct-Turbo',
+      models:['meta-llama/Llama-3.3-70B-Instruct-Turbo','deepseek-ai/DeepSeek-V3'],
+      help:'Clave en api.together.xyz → API Keys. Necesitas saldo; el coste corre de tu cuenta.' },
+    perplexity: { label:'Perplexity (Sonar)', baseUrl:'https://api.perplexity.ai', model:'sonar',
+      models:['sonar','sonar-pro','sonar-reasoning-pro'],
+      help:'Clave en perplexity.ai → Settings → API. Modelos Sonar con búsqueda web; su URL base va sin /v1.' },
+    cohere: { label:'Cohere', baseUrl:'https://api.cohere.com/compatibility/v1', model:'command-a-03-2025',
+      models:['command-a-03-2025','command-r-plus-08-2024','command-r-08-2024'],
+      help:'Clave en dashboard.cohere.com → API Keys. Usa su endpoint de compatibilidad con OpenAI.' },
+    ollama: { label:'Ollama (local, en tu ordenador)', baseUrl:'http://localhost:11434/v1', model:'llama3.1',
+      models:['llama3.1','qwen2.5','mistral'], keyOptional:true, local:true,
+      help:'Sin clave y sin coste: Ollama debe estar corriendo en tu ordenador con el modelo descargado (ollama pull llama3.1). Si el navegador bloquea localhost, arranca Ollama con OLLAMA_ORIGINS=*.' },
+    lmstudio: { label:'LM Studio (local, en tu ordenador)', baseUrl:'http://localhost:1234/v1', model:'',
+      models:[], keyOptional:true, local:true,
+      help:'Sin clave y sin coste: en LM Studio carga un modelo, arranca el servidor local y escribe aquí su nombre exacto. Activa CORS en el servidor si el navegador lo bloquea.' },
+    compatible: { label:'Personalizada (compatible con OpenAI)', baseUrl:'', model:'',
+      models:[],
+      help:'Cualquier otro proveedor o pasarela compatible con la API de OpenAI: escribe su URL base, tu clave y el modelo tal como lo pide.' }
   },
 
   load() {
@@ -136,7 +157,7 @@ const AI = {
   buildRequest(cfg, system, userText) {
     const provider = cfg.provider || 'openai';
     const preset = this.PROVIDERS[provider] || this.PROVIDERS.openai;
-    const base = (provider === 'compatible' ? (cfg.baseUrl || '') : preset.baseUrl).replace(/\/+$/, '');
+    const base = (cfg.baseUrl || preset.baseUrl || '').replace(/\/+$/, '');
     const model = cfg.model || preset.model;
     if (!base) throw new Error('Falta la URL base de tu pasarela.');
     if (!model) throw new Error('Falta el nombre del modelo.');
@@ -166,7 +187,7 @@ const AI = {
         method: 'POST',
         headers: {
           'Content-Type': 'application/json',
-          'Authorization': 'Bearer ' + cfg.apiKey
+          'Authorization': 'Bearer ' + (cfg.apiKey || 'local')
         },
         body: JSON.stringify({
           model, max_tokens: 1500,
@@ -202,7 +223,8 @@ const AI = {
   },
 
   async ask(cfg, system, userText, fetchFn) {
-    if (!cfg.apiKey) throw new Error('Sin clave: pega tu clave de API arriba y guarda. Sin clave no se envía nada a ningún sitio.');
+    const preset0 = this.PROVIDERS[cfg.provider] || {};
+    if (!cfg.apiKey && !preset0.keyOptional) throw new Error('Sin clave: pega tu clave de API arriba y guarda. Sin clave no se envía nada a ningún sitio.');
     const { url, options } = this.buildRequest(cfg, system, userText);
     const label = (this.PROVIDERS[cfg.provider] || {}).label || 'tu proveedor';
     let res;

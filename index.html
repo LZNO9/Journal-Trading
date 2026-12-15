@@ -168,23 +168,19 @@
     <h2>IA con tu propia clave</h2>
     <div class="card">
       <p class="muted">Este apartado es opcional y funciona con <strong>tu propia clave de API</strong>
-      (OpenAI, Anthropic o una pasarela compatible con OpenAI). La clave se guarda
+      (OpenAI, Claude, Gemini, Grok, DeepSeek, Mistral, Groq, OpenRouter, Together, Perplexity, Cohere, un modelo local con Ollama o LM Studio, o cualquier pasarela compatible con OpenAI). La clave se guarda
       <strong>solo en este navegador</strong> y solo se envía al proveedor que elijas, en el
       análisis que tú lances. No hay servidor intermedio y nadie más la ve.
       El coste de cada análisis corre de tu cuenta con ese proveedor.</p>
       <p class="muted">A la IA se le manda un <strong>resumen compacto de agregados</strong>
       (P&amp;L, winrate, errores, psicología…), no tu historial operación a operación.
-      Sin clave no se envía nada a ningún sitio y el resto del journal funciona igual.</p>
+      Sin clave no se envía nada a ningún sitio (salvo modelos locales, que no la necesitan) y el resto del journal funciona igual.</p>
       <div class="row wrap">
         <label>Proveedor
-          <select id="aiProvider">
-            <option value="openai">OpenAI</option>
-            <option value="anthropic">Anthropic (Claude)</option>
-            <option value="compatible">Compatible con OpenAI (pasarela propia)</option>
-          </select>
+          <select id="aiProvider"></select>
         </label>
-        <label id="aiBaseWrap" class="hidden">URL base de tu pasarela
-          <input type="url" id="aiBaseUrl" placeholder="https://tu-pasarela.example/v1" autocomplete="off">
+        <label id="aiBaseWrap">URL base (editable)
+          <input type="url" id="aiBaseUrl" placeholder="URL base del proveedor" autocomplete="off">
         </label>
         <label>Modelo
           <input type="text" id="aiModel" list="aiModels" placeholder="nombre del modelo" autocomplete="off">
@@ -201,8 +197,9 @@
       </div>
       <p id="aiCfgMsg" class="msg"></p>
       <p class="muted">Nota honesta: algunos proveedores pueden bloquear llamadas directas desde el
-      navegador. Si te pasa, la opción «Compatible con OpenAI» con la URL de una pasarela
-      (OpenRouter, Groq, un proxy tuyo…) suele resolverlo.</p>
+      navegador (CORS). Si te pasa con uno, prueba otro de la lista o una pasarela como OpenRouter,
+      que suele permitirlo. Con Ollama/LM Studio en local, si el navegador lo bloquea, activa CORS
+      en tu servidor local (en Ollama: OLLAMA_ORIGINS=*).</p>
     </div>
     <div class="card">
       <h3>Qué quieres que analice</h3>

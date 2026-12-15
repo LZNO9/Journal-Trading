@@ -34,19 +34,41 @@ cuando quieras y borrarlo todo con un botón.
   en positivo. Puedes filtrar por estrategia (columna `estrategia`/`strategy`
   en el CSV, opcional) o por instrumento. Con menos de 30 operaciones avisa
   de que la muestra no es fiable.
-- **IA con tu propia clave (BYOK)** — apartado opcional para quien tenga
-  clave de API de **OpenAI**, **Anthropic (Claude)** o una **pasarela
-  compatible con OpenAI** (URL base configurable: OpenRouter, Groq, un proxy
-  propio…). Eliges proveedor y modelo, pegas tu clave y se guarda **solo en
-  tu navegador**; solo se envía al proveedor elegido, en el análisis que tú
-  lances, y el coste corre de tu cuenta. Funciones: analizar tu operativa,
-  revisar tu semana, detectar patrones de errores y pregunta libre. A la IA
-  se le manda un **resumen compacto de agregados** (P&L, winrate, errores,
-  psicología…), no tu historial operación a operación. Sin clave no se envía
-  nada y el resto del journal funciona igual. Botón para borrar la clave;
-  «Borrar mis datos» también la borra, y la copia JSON exportada **no** la
-  incluye. Nota: algunos proveedores pueden bloquear llamadas directas
-  desde el navegador (CORS); la pasarela compatible suele resolverlo.
+- **IA con tu propia clave (BYOK)** — apartado opcional: eliges proveedor,
+  modelo y URL base (todo editable, con presets), pegas tu clave y se guarda
+  **solo en tu navegador**; solo se envía al proveedor elegido, en el
+  análisis que tú lances, y el coste corre de tu cuenta. Funciones:
+  analizar tu operativa, revisar tu semana, detectar patrones de errores y
+  pregunta libre. A la IA se le manda un **resumen compacto de agregados**
+  (P&L, winrate, errores, psicología…), no tu historial operación a
+  operación. Sin clave no se envía nada (salvo modelos locales, que no la
+  necesitan) y el resto del journal funciona igual. Botón para borrar la
+  clave; «Borrar mis datos» también la borra, y la copia JSON exportada
+  **no** la incluye.
+
+  Proveedores con preset (URL base y modelos sugeridos editables):
+
+  | Proveedor | URL base | Clave |
+  |---|---|---|
+  | OpenAI | `https://api.openai.com/v1` | Sí |
+  | Anthropic (Claude) | `https://api.anthropic.com/v1` | Sí |
+  | Google Gemini | `https://generativelanguage.googleapis.com/v1beta/openai` | Sí |
+  | xAI (Grok) | `https://api.x.ai/v1` | Sí |
+  | DeepSeek | `https://api.deepseek.com` | Sí |
+  | Mistral | `https://api.mistral.ai/v1` | Sí |
+  | Groq | `https://api.groq.com/openai/v1` | Sí |
+  | OpenRouter | `https://openrouter.ai/api/v1` | Sí |
+  | Together AI | `https://api.together.xyz/v1` | Sí |
+  | Perplexity (Sonar) | `https://api.perplexity.ai` | Sí |
+  | Cohere | `https://api.cohere.com/compatibility/v1` | Sí |
+  | Ollama (local) | `http://localhost:11434/v1` | No |
+  | LM Studio (local) | `http://localhost:1234/v1` | No |
+  | Personalizada | la tuya | Según proveedor |
+
+  Nota honesta: algunos proveedores pueden bloquear llamadas directas desde
+  el navegador (CORS); si te pasa con uno, prueba otro o una pasarela como
+  OpenRouter. En local (Ollama/LM Studio) activa CORS en tu servidor si el
+  navegador lo bloquea (Ollama: `OLLAMA_ORIGINS=*`).
 - **Revisión semanal automática** — resumen de la semana con un foco para la
   siguiente.
 - **Ajustes** — capital inicial, riesgo objetivo y moneda.
