@@ -34,6 +34,7 @@ const Stats = {
     return pts;
   },
   drawdown(trades, capital) {
+    if (!(capital > 0)) return null; // T-004: capital 0/negativo no es un 0 % válido
     let peak = capital, bal = capital, maxDD = 0;
     [...trades].sort((a, b) => new Date(a.date) - new Date(b.date)).forEach(t => {
       bal += t.profit; peak = Math.max(peak, bal);

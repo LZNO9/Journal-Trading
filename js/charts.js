@@ -52,11 +52,32 @@ const Charts = {
     const { min, max, Y } = this._scale(vals, w, h);
     const X = i => 48 + i / (points.length - 1) * (w - 62);
     this._frame(ctx, min, max, Y);
+    const reduced = matchMedia('(prefers-reduced-motion: reduce)').matches;
+    if (!reduced && !canvas.dataset.animated) {
+      canvas.dataset.animated = '1';
+      const t0 = performance.now(), dur = 750;
+      const step = now => {
+        const k = Math.min(1, (now - t0) / dur);
+        c.save(); c.beginPath(); c.rect(0, 0, w * (1 - Math.pow(1 - k, 3)), h); c.clip();
+        this._drawLine(ctx, points, X, Y, vals); c.restore();
+        if (k < 1) requestAnimationFrame(step); else this.line(canvas, points);
+      };
+      requestAnimationFrame(step);
+      this._hover(canvas, points.map((p, i) => ({ x: X(i), y: Y(p.bal), v: p.bal })),
+        p => 'Capital: ' + p.v.toFixed(2));
+      return;
+    }
+    this._drawLine(ctx, points, X, Y, vals);
+    this._hover(canvas, points.map((p, i) => ({ x: X(i), y: Y(p.bal), v: p.bal })),
+      p => 'Capital: ' + p.v.toFixed(2));
+  },
+  _drawLine(ctx, points, X, Y, vals) {
+    const { c, w, h } = ctx;
     const up = vals[vals.length - 1] >= vals[0];
-    const col = up ? '#00e887' : '#ff3b5c';
+    const col = up ? '#34D399' : '#FB7185';
     const grad = c.createLinearGradient(0, 10, 0, h - 20);
-    grad.addColorStop(0, up ? 'rgba(0,232,135,.34)' : 'rgba(255,59,92,.34)');
-    grad.addColorStop(1, 'rgba(0,232,135,0)');
+    grad.addColorStop(0, up ? 'rgba(52,211,153,.34)' : 'rgba(251,113,133,.34)');
+    grad.addColorStop(1, 'rgba(52,211,153,0)');
     c.beginPath();
     points.forEach((p, i) => i ? c.lineTo(X(i), Y(p.bal)) : c.moveTo(X(i), Y(p.bal)));
     c.lineTo(X(points.length - 1), h - 26); c.lineTo(X(0), h - 26); c.closePath();
@@ -68,9 +89,7 @@ const Charts = {
     const last = points[points.length - 1];
     c.fillStyle = col; c.beginPath();
     c.arc(X(points.length - 1), Y(last.bal), 4.5, 0, 7); c.fill();
-    c.strokeStyle = '#070b12'; c.lineWidth = 2; c.stroke();
-    this._hover(canvas, points.map((p, i) => ({ x: X(i), y: Y(p.bal), v: p.bal })),
-      p => 'Capital: ' + p.v.toFixed(2));
+    c.strokeStyle = '#0B1020'; c.lineWidth = 2; c.stroke();
   },
   multiLine(canvas, series) { // series: [{label,color,points:[],dash}]
     const ctx = this._setup(canvas); if (!ctx) return;
@@ -172,7 +191,7 @@ const Charts = {
     if (!canvas) return null;
     const dpr = window.devicePixelRatio || 1;
     const w = canvas.clientWidth, h = canvas.height;
-    canvas.width = w * dpr; canvas.style.height = h + 'px';
+    canvas.width = w * dpr; canvas.height = h * dpr; canvas.style.height = h + 'px';
     const c = canvas.getContext('2d'); c.scale(dpr, dpr);
     return { c, w, h };
   },

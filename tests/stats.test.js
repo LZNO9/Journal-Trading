@@ -39,4 +39,12 @@ const clean = Importer.validateState({ trades: [{ date: '2026-12-14 09:15', symb
 assert.strictEqual(clean.trades[0].symbol, 'EURUSD');
 assert.ok(Math.abs(clean.trades[0].profit - 22.5) < 1e-9);
 assert.strictEqual(clean.settings.capital, 500);
+// T-004: capital no válido y PF sin pérdidas
+assert.strictEqual(Stats.drawdown(trades, 0), null);
+assert.strictEqual(Stats.drawdown(trades, -100), null);
+const onlyWins = Stats.summary([{date:'2026-12-14T09:00:00',profit:10},{date:'2026-12-14T10:00:00',profit:5}]);
+assert.strictEqual(onlyWins.profitFactor, Infinity); // se muestra como «sin pérdidas (n=2)»
+const byHour = Stats.groupStats(trades, x => new Date(x.date).getHours() + 'h');
+assert.strictEqual(byHour.reduce((a,g)=>a+g.n,0), 8);
+assert.ok(Math.abs(byHour.reduce((a,g)=>a+g.pnl,0) - 57.5) < 1e-9);
 console.log('OK: n=8 pnl=57.50 PF=' + s.profitFactor.toFixed(4) + ' esperanza=' + s.expectancy.toFixed(4) + ' DD=' + dd.toFixed(4) + '% periodo ' + per.from + '..' + per.to);

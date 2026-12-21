@@ -2,10 +2,11 @@
 <html lang="es">
 <head>
 <meta charset="UTF-8">
-<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<meta name="viewport" content="width=device-width, initial-scale=1.0, viewport-fit=cover">
+<meta name="theme-color" content="#0B1020">
 <title>Journal de Trading — Diario de operaciones</title>
 <meta name="description" content="Journal de trading gratuito y privado: importa el archivo de tu bróker, analiza tu día, tu riesgo y tu psicología. Tus datos nunca salen de tu navegador.">
-<link rel="stylesheet" href="css/styles.css?v=6">
+<link rel="stylesheet" href="css/styles.css?v=7">
 </head>
 <body>
 <div class="layout">
@@ -33,9 +34,67 @@
 </aside>
 
 <main>
-  <section class="card" id="quick">
-    <h2>Registrar operación (menos de 1 minuto)</h2>
-    <p class="muted">Solo son obligatorios instrumento y beneficio. El resto, si lo tienes a mano.</p>
+  <section class="hero" id="hero" aria-label="Resumen de tu cabina">
+    <div class="hero-head">
+      <div>
+        <p class="hero-eyebrow">Cabina de trading personal</p>
+        <h2 id="heroTitle">Cómo vas</h2>
+        <p class="muted" id="heroPeriod">Sin operaciones todavía</p>
+      </div>
+      <button class="btn primary hero-add" id="btnOpenQuick" type="button">+ Operación</button>
+    </div>
+    <div class="grid stats hero-stats" id="heroStats"></div>
+    <div class="card hero-chart">
+      <div class="row wrap between"><h3>Curva de capital</h3><span class="muted" id="heroChartInfo"></span></div>
+      <canvas id="heroChart" height="230" role="img" aria-label="Curva de capital operación a operación"></canvas>
+      <div class="hero-foot">
+        <span id="heroStreak"></span>
+        <span id="heroLast"></span>
+      </div>
+    </div>
+    <div class="grid two hero-lower">
+      <div class="card">
+        <h3>Constancia</h3>
+        <div class="heatmap" id="heatmap" role="img" aria-label="Mapa de constancia por día"></div>
+        <p class="muted" id="heatmapInfo"></p>
+      </div>
+      <div class="card donut-card">
+        <h3>Winrate</h3>
+        <div class="donut-wrap">
+          <svg class="donut" viewBox="0 0 120 120" role="img" aria-label="Donut de winrate">
+            <circle class="donut-bg" cx="60" cy="60" r="50"></circle>
+            <circle class="donut-val" id="donutVal" cx="60" cy="60" r="50"></circle>
+          </svg>
+          <div class="donut-center"><strong id="donutPct">—</strong><span id="donutN"></span></div>
+        </div>
+        <p class="muted" id="donutInfo"></p>
+      </div>
+    </div>
+    <div class="card empty-hero hidden" id="emptyHero">
+      <span class="big" aria-hidden="true">🛫</span>
+      <h3>Tu cabina está lista</h3>
+      <p class="muted">Registra tu primera operación en menos de un minuto o importa el CSV de tu bróker. Tus datos viven solo en este navegador.</p>
+      <div class="row wrap">
+        <button class="btn primary" type="button" data-open-quick>+ Registrar operación</button>
+        <button class="btn" type="button" id="btnSampleHero">Ver con datos de ejemplo</button>
+      </div>
+    </div>
+  </section>
+  <div class="sheet-backdrop hidden" id="sheetBackdrop"></div>
+  <section class="card sheet hidden" id="quick" role="dialog" aria-modal="true" aria-labelledby="quickTitle">
+    <div class="row wrap between">
+      <h2 id="quickTitle">Registrar operación</h2>
+      <button class="btn sheet-close" id="btnCloseQuick" type="button" aria-label="Cerrar registro">✕</button>
+    </div>
+    <p class="muted">Menos de 1 minuto: solo son obligatorios instrumento y beneficio.</p>
+    <div class="chips" aria-label="Instrumentos frecuentes">
+      <button type="button" class="chip" data-symbol="EURUSD">EURUSD</button>
+      <button type="button" class="chip" data-symbol="GBPUSD">GBPUSD</button>
+      <button type="button" class="chip" data-symbol="XAUUSD">XAUUSD</button>
+      <button type="button" class="chip" data-symbol="US500">US500</button>
+      <button type="button" class="chip" data-direction="COMPRA">Compra</button>
+      <button type="button" class="chip" data-direction="VENTA">Venta</button>
+    </div>
     <form id="quickForm" class="quick-grid">
       <label>Fecha y hora <input type="datetime-local" id="qDate"></label>
       <label>Instrumento <input type="text" id="qSymbol" list="symbols" placeholder="EURUSD" required>
@@ -82,7 +141,7 @@
     <div class="grid two">
       <div class="card"><h3>Por instrumento</h3><div class="tablewrap"><table id="bySymbol"></table></div></div>
       <div class="card"><h3>Por sesión (hora local)</h3><div class="tablewrap"><table id="bySession"></table></div></div>
-      <div class="card"><h3>Por hora</h3><canvas id="hourChart" height="200"></canvas></div>
+      <div class="card"><h3>Por hora</h3><canvas id="hourChart" height="200"></canvas><div class="tablewrap"><table id="byHour"></table></div></div>
       <div class="card"><h3>Por día de la semana</h3><canvas id="dowChart" height="200"></canvas></div>
       <div class="card"><h3>Errores más caros</h3><div class="tablewrap"><table id="byTag"></table></div></div>
     </div>
@@ -253,11 +312,18 @@
 </div>
 <footer>Journal de Trading · Tus datos viven solo en tu navegador · Sin cuentas, sin servidor, sin rastreo.</footer>
 
-<script src="js/storage.js?v=6"></script>
-<script src="js/importer.js?v=6"></script>
-<script src="js/stats.js?v=6"></script>
-<script src="js/charts.js?v=6"></script>
-<script src="js/ai.js?v=6"></script>
-<script src="js/app.js?v=6"></script>
+<nav class="bottom-nav" aria-label="Navegación principal">
+  <button type="button" data-view="dia" class="active"><span aria-hidden="true">◎</span>Hoy</button>
+  <button type="button" data-open-quick class="bottom-add"><span aria-hidden="true">+</span>Operación</button>
+  <button type="button" data-view="analisis"><span aria-hidden="true">▥</span>Análisis</button>
+  <button type="button" data-view="mes"><span aria-hidden="true">▦</span>Historial</button>
+</nav>
+<div class="toast hidden" id="toast" role="status"></div>
+<script src="js/storage.js?v=7"></script>
+<script src="js/importer.js?v=7"></script>
+<script src="js/stats.js?v=7"></script>
+<script src="js/charts.js?v=7"></script>
+<script src="js/ai.js?v=7"></script>
+<script src="js/app.js?v=7"></script>
 </body>
 </html>
