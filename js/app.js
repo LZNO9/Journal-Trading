@@ -111,13 +111,37 @@ $('btnExport').onclick = () => {
   const a = document.createElement('a');
   a.href = URL.createObjectURL(blob); a.download = 'journal-copia.json'; a.click();
 };
+$('btnExportCsv').onclick = () => {
+  if (!state.trades.length) { $('importMsg').textContent = 'No hay operaciones que exportar todavía.'; return; }
+  const blob = new Blob([Importer.toCSV(state.trades)], { type: 'text/csv' });
+  const a = document.createElement('a');
+  a.href = URL.createObjectURL(blob); a.download = 'journal-operaciones.csv'; a.click();
+  $('importMsg').textContent = `Exportadas ${state.trades.length} operaciones en CSV.`;
+};
 $('importJson').addEventListener('change', async e => {
   try {
-    const data = JSON.parse(await e.target.files[0].text());
-    if (!Array.isArray(data.trades)) throw new Error('formato');
-    state = data; Store.save(state); render();
-    $('importMsg').textContent = 'Copia importada correctamente.';
-  } catch { $('importMsg').textContent = 'Esa copia no es válida.'; }
+    const clean = Importer.validateState(JSON.parse(await e.target.files[0].text()));
+    if (!clean) throw new Error('formato');
+    state = clean; Store.save(state); render();
+    $('importMsg').textContent = `Copia importada y validada: ${clean.trades.length} operaciones.`;
+  } catch { $('importMsg').textContent = 'Esa copia no es válida: no se ha cambiado nada.'; }
+});
+// --- Registro rápido manual (<1 minuto) ---
+$('quickForm').addEventListener('submit', e => {
+  e.preventDefault();
+  const symbol = $('qSymbol').value.trim().toUpperCase();
+  const profit = parseFloat(String($('qProfit').value).replace(',', '.'));
+  if (!symbol || isNaN(profit)) { $('quickMsg').textContent = 'Faltan instrumento o beneficio válido.'; return; }
+  const when = $('qDate').value ? new Date($('qDate').value) : new Date();
+  if (isNaN(when)) { $('quickMsg').textContent = 'Fecha no válida.'; return; }
+  state.trades.push({ id: 'manual-' + when.getTime() + '-' + state.trades.length,
+    date: when.toISOString(), symbol, direction: $('qDirection').value,
+    entry: NaN, exit: NaN, volume: parseFloat($('qVolume').value),
+    strategy: $('qStrategy').value.trim(), profit });
+  state.trades.sort((a, b) => new Date(a.date) - new Date(b.date));
+  Store.save(state); render();
+  $('quickMsg').textContent = `Guardada: ${symbol} ${$('qDirection').value} ${money(profit)}. Total en el journal: ${state.trades.length} operaciones.`;
+  $('qProfit').value = ''; $('qProfit').focus();
 });
 $('btnWipe').onclick = () => {
   if (confirm('¿Borrar todas tus operaciones, psicología y ajustes de este navegador?')) {
@@ -148,6 +172,11 @@ function render() {
      '<tr><td colspan="7" class="empty-state"><span class="big">🕯️</span>Sin operaciones ese día.<br>Sube tu archivo o carga los datos de ejemplo para verlo en acción.</td></tr>');
   // Análisis
   const s = Stats.summary(trades);
+  const per = Stats.period(trades);
+  $('sampleInfo').textContent = per.n
+    ? `Muestra: n = ${per.n} operaciones · Periodo: ${per.from} a ${per.to}` +
+      (per.n < 30 ? ' · Muestra pequeña (<30): las cifras orientan, no concluyen.' : '')
+    : 'Sin operaciones todavía: registra la primera arriba o importa tu CSV.';
   statCards($('allStats'), [
     ['P&L total', money(s.pnl), cls(s.pnl)], ['Operaciones', s.n],
     ['Winrate', s.winrate.toFixed(1) + ' %'],
@@ -157,9 +186,16 @@ function render() {
     ['Mejor racha', '+' + s.bestStreak], ['Peor racha', s.worstStreak]
   ]);
   Charts.line($('equityChart'), Stats.equity(trades, state.settings.capital));
-  $('bySymbol').innerHTML = '<tr><th>Instrumento</th><th>Ops</th><th>Winrate</th><th>P&L</th></tr>' +
-    Stats.groupBy(trades, t => t.symbol).map(g =>
-      `<tr><td>${g.key}</td><td>${g.n}</td><td>${(g.wins / g.n * 100).toFixed(0)} %</td><td class="${cls(g.pnl)}">${money(g.pnl)}</td></tr>`).join('');
+  const groupTable = (el, rows) => {
+    el.innerHTML = '<tr><th>Grupo</th><th>n</th><th>Winrate</th><th>Esperanza/op</th><th>PF</th><th>P&L</th></tr>' +
+      (rows.map(g => `<tr><td>${g.key}</td><td>${g.n}</td><td>${g.winrate.toFixed(0)} %</td>` +
+        `<td class="${cls(g.expectancy)}">${money(g.expectancy)}</td>` +
+        `<td>${isFinite(g.profitFactor) ? g.profitFactor.toFixed(2) : '∞'}</td>` +
+        `<td class="${cls(g.pnl)}">${money(g.pnl)}</td></tr>`).join('') ||
+       '<tr><td colspan="6" class="empty-state">Sin datos todavía.</td></tr>');
+  };
+  groupTable($('bySymbol'), Stats.groupStats(trades, t => t.symbol));
+  groupTable($('bySession'), Stats.groupStats(trades, t => Stats.sessionOf(t.date)));
   const byHour = Stats.groupBy(trades, t => new Date(t.date).getHours() + 'h')
     .sort((a, b) => parseInt(a.key) - parseInt(b.key));
   Charts.bars($('hourChart'), byHour);

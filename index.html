@@ -5,7 +5,7 @@
 <meta name="viewport" content="width=device-width, initial-scale=1.0">
 <title>Journal de Trading — Diario de operaciones</title>
 <meta name="description" content="Journal de trading gratuito y privado: importa el archivo de tu bróker, analiza tu día, tu riesgo y tu psicología. Tus datos nunca salen de tu navegador.">
-<link rel="stylesheet" href="css/styles.css?v=5">
+<link rel="stylesheet" href="css/styles.css?v=6">
 </head>
 <body>
 <div class="layout">
@@ -33,6 +33,22 @@
 </aside>
 
 <main>
+  <section class="card" id="quick">
+    <h2>Registrar operación (menos de 1 minuto)</h2>
+    <p class="muted">Solo son obligatorios instrumento y beneficio. El resto, si lo tienes a mano.</p>
+    <form id="quickForm" class="quick-grid">
+      <label>Fecha y hora <input type="datetime-local" id="qDate"></label>
+      <label>Instrumento <input type="text" id="qSymbol" list="symbols" placeholder="EURUSD" required>
+        <datalist id="symbols"><option value="EURUSD"><option value="GBPUSD"><option value="XAUUSD"><option value="US500"><option value="BTCUSD"></datalist></label>
+      <label>Dirección <select id="qDirection"><option>COMPRA</option><option>VENTA</option></select></label>
+      <label>Beneficio / P&L <input type="number" id="qProfit" step="any" placeholder="25.50 o -12" required></label>
+      <label>Volumen (opcional) <input type="number" id="qVolume" step="any" placeholder="0.10"></label>
+      <label>Estrategia (opcional) <input type="text" id="qStrategy" placeholder="VWAP"></label>
+      <button class="btn primary" type="submit">Guardar operación</button>
+    </form>
+    <p id="quickMsg" class="msg" role="status"></p>
+  </section>
+
   <section class="importer card" id="importer">
     <h2>Subir archivo del día</h2>
     <p class="muted">Arrastra aquí tu CSV o elígelo: exportado de tu bróker (MT4/MT5, cTrader, TradingView…). Si tienes Excel (.xlsx), expórtalo primero a CSV. Tus datos se guardan solo en este navegador.</p>
@@ -40,6 +56,7 @@
       <label class="btn primary">Elegir archivo CSV<input type="file" id="fileInput" accept=".csv,.txt" hidden></label>
       <button class="btn" id="btnSample">Cargar datos de ejemplo</button>
       <button class="btn" id="btnExport">Exportar copia (JSON)</button>
+      <button class="btn" id="btnExportCsv">Exportar operaciones (CSV)</button>
       <label class="btn">Importar copia<input type="file" id="importJson" accept=".json" hidden></label>
       <button class="btn danger" id="btnWipe">Borrar mis datos</button>
     </div>
@@ -59,10 +76,12 @@
 
   <section id="view-analisis" class="view hidden">
     <h2>Análisis</h2>
+    <p class="muted" id="sampleInfo"></p>
     <div class="grid stats" id="allStats"></div>
     <div class="card"><h3>Curva de capital</h3><canvas id="equityChart" height="220"></canvas></div>
     <div class="grid two">
       <div class="card"><h3>Por instrumento</h3><div class="tablewrap"><table id="bySymbol"></table></div></div>
+      <div class="card"><h3>Por sesión (hora local)</h3><div class="tablewrap"><table id="bySession"></table></div></div>
       <div class="card"><h3>Por hora</h3><canvas id="hourChart" height="200"></canvas></div>
       <div class="card"><h3>Por día de la semana</h3><canvas id="dowChart" height="200"></canvas></div>
       <div class="card"><h3>Errores más caros</h3><div class="tablewrap"><table id="byTag"></table></div></div>
@@ -234,11 +253,11 @@
 </div>
 <footer>Journal de Trading · Tus datos viven solo en tu navegador · Sin cuentas, sin servidor, sin rastreo.</footer>
 
-<script src="js/storage.js?v=5"></script>
-<script src="js/importer.js?v=5"></script>
-<script src="js/stats.js?v=5"></script>
-<script src="js/charts.js?v=5"></script>
-<script src="js/ai.js?v=5"></script>
-<script src="js/app.js?v=5"></script>
+<script src="js/storage.js?v=6"></script>
+<script src="js/importer.js?v=6"></script>
+<script src="js/stats.js?v=6"></script>
+<script src="js/charts.js?v=6"></script>
+<script src="js/ai.js?v=6"></script>
+<script src="js/app.js?v=6"></script>
 </body>
 </html>

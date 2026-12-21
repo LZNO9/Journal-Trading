@@ -50,6 +50,29 @@ const Stats = {
     });
     return Object.values(g).sort((a, b) => b.pnl - a.pnl);
   },
+  // Sesión por hora local del navegador (referencia orientativa para el usuario)
+  sessionOf(dateIso) {
+    const h = new Date(dateIso).getHours();
+    if (h >= 0 && h < 8) return 'Asia (00–08h)';
+    if (h >= 8 && h < 13) return 'Londres (08–13h)';
+    if (h >= 13 && h < 22) return 'Nueva York (13–22h)';
+    return 'Fuera de sesión (22–24h)';
+  },
+  // Desglose completo por grupo: n, P&L, winrate, esperanza y profit factor
+  groupStats(trades, keyFn) {
+    const g = {};
+    trades.forEach(t => { const k = keyFn(t); (g[k] = g[k] || []).push(t); });
+    return Object.entries(g).map(([key, list]) => {
+      const s = this.summary(list);
+      return { key, n: s.n, pnl: s.pnl, winrate: s.winrate,
+               expectancy: s.expectancy, profitFactor: s.profitFactor };
+    }).sort((a, b) => b.pnl - a.pnl);
+  },
+  period(trades) {
+    if (!trades.length) return { n: 0, from: null, to: null };
+    const dates = trades.map(t => t.date).sort();
+    return { n: trades.length, from: dates[0].slice(0, 10), to: dates[dates.length - 1].slice(0, 10) };
+  },
   dailyPnl(trades) {
     const m = {};
     trades.forEach(t => {

@@ -77,5 +77,37 @@ const Importer = {
     });
     return { trades, errors };
   }
+  ,
+  // Exporta las operaciones a CSV compatible con el propio importador
+  toCSV(trades) {
+    const esc = v => { const s = String(v ?? ''); return /[",;\n]/.test(s) ? '"' + s.replace(/"/g, '""') + '"' : s; };
+    const head = 'Fecha,Instrumento,Dirección,Entrada,Salida,Volumen,Estrategia,Beneficio';
+    const lines = [...trades].sort((a, b) => new Date(a.date) - new Date(b.date)).map(t =>
+      [t.date.slice(0, 16).replace('T', ' '), t.symbol, t.direction,
+       isNaN(t.entry) ? '' : t.entry, isNaN(t.exit) ? '' : t.exit,
+       isNaN(t.volume) ? '' : t.volume, t.strategy || '', t.profit].map(esc).join(','));
+    return [head, ...lines].join('\n') + '\n';
+  },
+  // Valida una copia JSON importada: devuelve estado limpio o null si no vale
+  validateState(data) {
+    if (!data || !Array.isArray(data.trades)) return null;
+    const trades = [];
+    for (const t of data.trades) {
+      const d = this.date(t && t.date);
+      const profit = this.num(t && t.profit);
+      if (!d || isNaN(profit)) return null;
+      trades.push({ id: String(t.id || d.getTime()), date: d.toISOString(),
+        symbol: String(t.symbol || '—').toUpperCase(),
+        direction: t.direction === 'VENTA' ? 'VENTA' : 'COMPRA',
+        entry: this.num(t.entry), exit: this.num(t.exit), volume: this.num(t.volume),
+        strategy: String(t.strategy || ''), profit });
+    }
+    const settings = (data.settings && typeof data.settings === 'object') ? data.settings : {};
+    return { trades,
+      psychology: (data.psychology && typeof data.psychology === 'object') ? data.psychology : {},
+      settings: { capital: this.num(settings.capital) || 1000,
+                  riskPct: this.num(settings.riskPct) || 1,
+                  currency: String(settings.currency || '€') } };
+  }
 };
 if (typeof module !== 'undefined') module.exports = Importer;

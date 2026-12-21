@@ -228,3 +228,10 @@ footer{text-align:center;padding:28px 16px 36px;color:var(--faint);font-size:.85
   border-radius:var(--radius-sm);background:rgba(124,108,255,.07);
   white-space:pre-wrap;line-height:1.55;font-size:.95rem;color:var(--text);
 }
+
+/* T-003: registro rápido responsive */
+.quick-grid{display:grid;grid-template-columns:repeat(auto-fit,minmax(160px,1fr));gap:12px;align-items:end}
+.quick-grid label{display:flex;flex-direction:column;gap:6px;font-size:14px}
+.quick-grid input,.quick-grid select{padding:10px;border-radius:8px;font-size:16px;width:100%}
+.quick-grid .btn{min-height:44px}
+@media (max-width:640px){.quick-grid{grid-template-columns:1fr 1fr}.quick-grid .btn{grid-column:1/-1}}
