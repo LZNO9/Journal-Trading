@@ -1441,6 +1441,12 @@ function showView(view) {
   document.querySelectorAll('#tabs button').forEach(b => b.classList.toggle('active', b.dataset.view === view));
   document.querySelectorAll('.bottom-nav button[data-view]').forEach(b => b.classList.toggle('active', b.dataset.view === view));
   document.querySelectorAll('.view').forEach(v => v.classList.toggle('hidden', v.id !== 'view-' + view));
+  // La cabina (hero + importador) solo vive en la vista Día/Hoy:
+  // al cambiar de apartado cambia toda la pantalla, también IA y Ajustes.
+  const enCabina = view === 'dia';
+  $('hero').classList.toggle('hidden', !enCabina);
+  $('importer').classList.toggle('hidden', !enCabina);
+  window.scrollTo({ top: 0 });
   render();
   if (view === 'montecarlo') runMontecarlo();
 }
