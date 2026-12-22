@@ -99,4 +99,65 @@ assert.ok(Math.abs(restored.trades[0].r - 2) < 1e-9);
 assert.strictEqual(restored.trades[0].entrable, true);
 // modo cliente/demo nunca se persiste
 assert.strictEqual(Store.withoutDemo({ trades: [{ id: 'sample-1' }, { id: 'imp-V1' }] }).trades.length, 1);
-console.log('OK: n=8 pnl=57.50 PF=' + s.profitFactor.toFixed(4) + ' esperanza=' + s.expectancy.toFixed(4) + ' DD=' + dd.toFixed(4) + '% periodo ' + per.from + '..' + per.to + ' demo-filtrada=1 T-006 vwap/R/filtros/copia=OK');
+// --- T-008: regresiones de los bloqueantes de T-007 ---
+// 1) Copia ida/vuelta idéntica: fechas ISO con milisegundos no se corrompen
+const copia = { version: 2, exportedAt: '2026-12-22T10:00:00.000Z',
+  trades: [
+    { id: 'imp-V1', date: '2026-12-14T09:15:00.000Z', symbol: 'EURUSD', direction: 'COMPRA',
+      entry: 1.084, exit: 1.0862, volume: 0.1, strategy: 'VWAP', profit: 50, r: 2, entrable: true },
+    { id: 'manual-2', date: '2026-12-15T16:00:00.123Z', symbol: 'US500', direction: 'VENTA',
+      entry: null, exit: null, volume: null, strategy: '', profit: -30, r: null, entrable: false }
+  ],
+  psychology: { '2026-12-14': { mood: 'bien', plan: 'si', tags: ['FOMO'], note: 'nota' } },
+  settings: { capital: 1000, riskPct: 1, currency: '€' } };
+const restaurada = Importer.validateState(JSON.parse(JSON.stringify(copia)));
+assert.strictEqual(restaurada.trades[0].date, '2026-12-14T09:15:00.000Z');
+assert.strictEqual(restaurada.trades[1].date, '2026-12-15T16:00:00.123Z');
+assert.strictEqual(restaurada.trades[0].id, 'imp-V1');
+assert.strictEqual(restaurada.trades[0].profit, 50);
+assert.strictEqual(restaurada.trades[0].r, 2);
+assert.strictEqual(restaurada.trades[0].entrable, true);
+assert.deepStrictEqual(restaurada.psychology, copia.psychology);
+assert.strictEqual(restaurada.settings.capital, 1000);
+// y una segunda vuelta sigue idéntica
+const restaurada2 = Importer.validateState(JSON.parse(JSON.stringify(restaurada)));
+assert.deepStrictEqual(restaurada2.trades.map(t => t.date), restaurada.trades.map(t => t.date));
+// fecha europea con puntos sigue entrando
+assert.strictEqual(Importer.date('14.12.2026').getFullYear(), 2026);
+// 2) Modo cliente: con blocked, save/wipe no tocan el almacenamiento real
+const mem = {};
+global.localStorage = { getItem: k => mem[k] ?? null, setItem: (k, v) => { mem[k] = v; },
+  removeItem: k => { delete mem[k]; } };
+Store.blocked = false;
+Store.save({ trades: [{ id: 'real-1', profit: 10 }], psychology: { x: 1 }, settings: {} });
+const realGuardado = mem[Store.KEY];
+Store.blocked = true; // entrar en modo cliente
+assert.strictEqual(Store.save({ trades: [], psychology: {}, settings: {} }), false);
+Store.wipe();
+assert.strictEqual(mem[Store.KEY], realGuardado); // intacto tras guardar/borrar en modo cliente
+Store.blocked = false; // salir: vuelve a guardar
+assert.strictEqual(Store.save({ trades: [{ id: 'real-1', profit: 10 }], psychology: {}, settings: {} }), true);
+// 3) Dedupe dentro del mismo lote (y contra lo guardado)
+const loteCsv = [
+  'id,fecha,par,direccion,entrada,salida,volumen,estrategia,resultado,riesgo,entrable',
+  'V1,2026-12-14 09:15,EURUSD,COMPRA,1.0840,1.0862,0.10,VWAP,50,25,⭐',
+  'V1,2026-12-14 09:15,EURUSD,COMPRA,1.0840,1.0862,0.10,VWAP,50,25,⭐',
+  'V2,2026-12-14 10:30,XAUUSD,VENTA,3720,3731,0.05,VWAP,-25,25,sin sesgo',
+  'V3,2026-12-15 09:05,GBPUSD,COMPRA,1.2840,1.2875,0.10,VWAP,75,25,extra',
+  'V4,2026-12-15 10:05,GBPUSD,COMPRA,1.2840,1.2875,0.10,VWAP,10,25,entrable'
+].join('\n');
+const lp = Importer.parseCSV(loteCsv);
+const lote = Importer.toTrades(lp.headers, lp.rows, Importer.detect(lp.headers)).trades;
+assert.strictEqual(lote.length, 5);
+const ddLote = Importer.dedupe(lote, []);
+assert.strictEqual(ddLote.fresh.length, 4);
+assert.strictEqual(ddLote.duplicates, 1);            // duplicada intra-lote contada
+const ddGuardado = Importer.dedupe(lote, ['imp-V2']);
+assert.strictEqual(ddGuardado.fresh.length, 3);
+assert.strictEqual(ddGuardado.duplicates, 2);        // intra-lote + ya guardada
+// regex ⭐: «sin sesgo» y «extra» no son entrable; ⭐ y «entrable» sí
+assert.strictEqual(lote[0].entrable, true);
+assert.strictEqual(lote[2].entrable, false);
+assert.strictEqual(lote[3].entrable, false);
+assert.strictEqual(lote[4].entrable, true);
+console.log('OK: n=8 pnl=57.50 PF=' + s.profitFactor.toFixed(4) + ' esperanza=' + s.expectancy.toFixed(4) + ' DD=' + dd.toFixed(4) + '% periodo ' + per.from + '..' + per.to + ' demo-filtrada=1 T-006 vwap/R/filtros/copia=OK T-008 copia-identica/modo-cliente/dedupe-lote=OK');

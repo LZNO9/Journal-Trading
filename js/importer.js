@@ -51,7 +51,15 @@ const Importer = {
   },
   date(v) {
     if (!v) return null;
-    let s = String(v).trim().replace(/\./g, '-');
+    let s = String(v).trim();
+    // ISO (con milisegundos/Z si vienen) se parsea tal cual: nunca tocar los '.'
+    // (antes '2026-12-14T09:15:00.000Z' se corrompía a 2014-12-26, T-008).
+    if (/^\d{4}-\d{2}-\d{2}/.test(s)) {
+      const d = new Date(s.replace(' ', 'T'));
+      return isNaN(d) ? null : d;
+    }
+    // Fecha europea con puntos dd.mm.yyyy: solo ahí '.' es separador.
+    if (/^\d{1,2}\.\d{1,2}\.\d{2,4}/.test(s)) s = s.replace(/\./g, '-');
     let d = new Date(s.replace(' ', 'T'));
     if (!isNaN(d)) return d;
     const m = s.match(/(\d{1,2})[-/](\d{1,2})[-/](\d{2,4})(?:[ T](\d{1,2}):(\d{2}))?/);
@@ -91,11 +99,25 @@ const Importer = {
         volume: this.num(r[map.volume]), profit,
         strategy: map.strategy != null ? String(r[map.strategy] ?? '').trim() : '',
         r: isFinite(rMult) ? rMult : null,
-        entrable: /⭐|★|sí|si|true|1|entrable|x/.test(entRaw)
+        // Solo ⭐/★ o valor exacto: «sin sesgo» o «extra» NO son entrable (T-008).
+        entrable: entRaw.includes('⭐') || entRaw.includes('★') ||
+          /^(sí|si|true|1|entrable|x|yes)$/.test(entRaw)
       });
     });
     return { trades, errors, rejected };
   }  ,
+  // Dedupe contra lo ya guardado Y dentro del propio lote (T-008):
+  // la primera aparición entra; las repetidas cuentan como duplicadas.
+  dedupe(trades, existingIds) {
+    const seen = new Set(existingIds || []);
+    const fresh = [];
+    let duplicates = 0;
+    for (const t of trades) {
+      if (seen.has(t.id)) duplicates++;
+      else { seen.add(t.id); fresh.push(t); }
+    }
+    return { fresh, duplicates };
+  },
   // Exporta las operaciones a CSV compatible con el propio importador
   toCSV(trades) {
     const esc = v => { const s = String(v ?? ''); return /[",;\n]/.test(s) ? '"' + s.replace(/"/g, '""') + '"' : s; };
@@ -114,7 +136,10 @@ const Importer = {
       const d = this.date(t && t.date);
       const profit = this.num(t && t.profit);
       if (!d || isNaN(profit)) return null;
-      trades.push({ id: String(t.id || d.getTime()), date: d.toISOString(),
+      // Fecha ISO de la propia app se conserva idéntica (ida/vuelta exacta, T-008)
+      const iso = (typeof t.date === 'string' && /^\d{4}-\d{2}-\d{2}T\d{2}:\d{2}/.test(t.date))
+        ? t.date : d.toISOString();
+      trades.push({ id: String(t.id || d.getTime()), date: iso,
         symbol: String(t.symbol || '—').toUpperCase(),
         direction: t.direction === 'VENTA' ? 'VENTA' : 'COMPRA',
         entry: this.num(t.entry), exit: this.num(t.exit), volume: this.num(t.volume),

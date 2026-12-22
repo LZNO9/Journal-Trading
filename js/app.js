@@ -33,6 +33,14 @@ document.querySelector('.bottom-nav').addEventListener('click', e => {
 // --- T-006: filtros combinables y modo cliente ---
 const filters = { strategy: '', symbol: '', session: '', from: '', to: '' };
 let clientMode = false;
+// T-008: en modo cliente ninguna acción toca el almacenamiento real.
+function clientGuard(msgId) {
+  if (!clientMode) return false;
+  const msg = 'Modo cliente: acción bloqueada para no tocar tus datos reales. Sal del modo cliente para hacerlo.';
+  if (msgId && $(msgId)) $(msgId).textContent = msg;
+  toast(msg);
+  return true;
+}
 const visibleTrades = () => Stats.filterTrades(state.trades, filters);
 function renderFilterOptions() {
   const fill = (id, values, current) => {
@@ -60,6 +68,7 @@ $('btnClearFilters').onclick = () => {
 // --- Importación CSV con mapeo y vista previa ---
 let pending = null;
 $('fileInput').addEventListener('change', async e => {
+  if (clientGuard('importMsg')) { e.target.value = ''; return; }
   const file = e.target.files[0]; if (!file) return;
   const text = await file.text();
   const { headers, rows } = Importer.parseCSV(text);
@@ -69,7 +78,7 @@ $('fileInput').addEventListener('change', async e => {
   renderMapping();
 });
 function renderMapping() {
-  const fields = { date: 'Fecha', symbol: 'Instrumento', direction: 'Dirección', entry: 'Entrada', exit: 'Salida', volume: 'Volumen', strategy: 'Estrategia (opcional)', profit: 'Beneficio/P&L' };
+  const fields = { date: 'Fecha', symbol: 'Instrumento', direction: 'Dirección', entry: 'Entrada', exit: 'Salida', volume: 'Volumen', strategy: 'Estrategia (opcional)', profit: 'Beneficio/P&L', id: 'ID/Ticket (opcional)', r: 'R (opcional)', risk: 'Riesgo € (opcional)', entrable: '⭐ Entrable (opcional)' };
   $('mapping').classList.remove('hidden');
   $('mapping').innerHTML = '<h3>Columnas detectadas (ajústalas si hace falta)</h3>' +
     Object.entries(fields).map(([f, label]) =>
@@ -87,17 +96,16 @@ function renderMapping() {
     }
     const { trades, errors, rejected } = Importer.toTrades(pending.headers, pending.rows, pending.map);
     pending.trades = trades;
-    const existingIds = new Set(state.trades.map(t => t.id));
-    const dupN = trades.filter(t => existingIds.has(t.id)).length;
+    const { fresh: freshPreview, duplicates: dupN } = Importer.dedupe(trades, state.trades.map(t => t.id));
     $('preview').classList.remove('hidden');
-    $('preview').innerHTML = `<h3>Vista previa: ${trades.length - dupN} nuevas · ${dupN} duplicadas · ${rejected.length} rechazadas${rejected.length ? ' (' + rejected.slice(0, 5).map(r => 'fila ' + r.row + ': ' + r.reason).join('; ') + (rejected.length > 5 ? '…' : '') + ')' : ''}</h3>
+    $('preview').innerHTML = `<h3>Vista previa: ${freshPreview.length} nuevas · ${dupN} duplicadas · ${rejected.length} rechazadas${rejected.length ? ' (' + rejected.slice(0, 5).map(r => 'fila ' + r.row + ': ' + r.reason).join('; ') + (rejected.length > 5 ? '…' : '') + ')' : ''}</h3>
       <div class="tablewrap"><table><tr><th>Fecha</th><th>Instrumento</th><th>Dirección</th><th>Entrada</th><th>Salida</th><th>Volumen</th><th>P&L</th></tr>
       ${trades.slice(0, 8).map(t => `<tr><td>${t.date.slice(0, 16).replace('T', ' ')}</td><td>${t.symbol}</td><td>${t.direction}</td><td>${t.entry ?? '—'}</td><td>${t.exit ?? '—'}</td><td>${t.volume ?? '—'}</td><td class="${cls(t.profit)}">${money(t.profit)}</td></tr>`).join('')}
       </table></div>
-      <button class="btn primary" id="btnConfirmImport">Guardar ${trades.length} operaciones</button>`;
+      <button class="btn primary" id="btnConfirmImport">Guardar ${freshPreview.length} operaciones nuevas (${dupN} duplicadas omitidas)</button>`;
     $('btnConfirmImport').onclick = () => {
-      const ids = new Set(state.trades.map(t => t.id));
-      const fresh = pending.trades.filter(t => !ids.has(t.id));
+      if (clientGuard('importMsg')) return;
+      const { fresh } = Importer.dedupe(pending.trades, state.trades.map(t => t.id));
       state.trades.push(...fresh);
       state.trades.sort((a, b) => new Date(a.date) - new Date(b.date));
       Store.save(state);
@@ -125,7 +133,7 @@ importerEl.addEventListener('drop', e => {
 
 // --- Datos de ejemplo, exportar/importar, borrar ---
 function enterClientMode() {
-  clientMode = true;
+  clientMode = true; Store.blocked = true;
   const syms = ['EURUSD', 'GBPUSD', 'XAUUSD', 'US500'];
   const strats = ['VWAP', 'Ruptura', 'Rango'];
   const trades = []; const now = new Date();
@@ -149,7 +157,7 @@ function enterClientMode() {
   render();
 }
 function exitClientMode() {
-  clientMode = false;
+  clientMode = false; Store.blocked = false;
   state = Store.load();
   $('clientBanner').classList.add('hidden');
   $('importMsg').textContent = 'Modo cliente cerrado: vuelves a tus datos reales.';
@@ -165,9 +173,10 @@ function exportBackup() {
   a.href = URL.createObjectURL(blob); a.download = 'journal-copia.json'; a.click();
   return data.trades.length;
 }
-$('btnExport').onclick = () => { $('importMsg').textContent = `Copia exportada: ${exportBackup()} operaciones.`; };
-$('btnBackup').onclick = () => { $('backupMsg').textContent = `Copia completa exportada: ${exportBackup()} operaciones. Guárdala fuera del navegador.`; };
+$('btnExport').onclick = () => { if (clientGuard('importMsg')) return; $('importMsg').textContent = `Copia exportada: ${exportBackup()} operaciones.`; };
+$('btnBackup').onclick = () => { if (clientGuard('backupMsg')) return; $('backupMsg').textContent = `Copia completa exportada: ${exportBackup()} operaciones. Guárdala fuera del navegador.`; };
 $('restoreJson').addEventListener('change', async e => {
+  if (clientGuard('backupMsg')) { e.target.value = ''; return; }
   try {
     const clean = Importer.validateState(JSON.parse(await e.target.files[0].text()));
     if (!clean) throw new Error('formato');
@@ -177,6 +186,7 @@ $('restoreJson').addEventListener('change', async e => {
   } catch { $('backupMsg').textContent = 'Esa copia no es válida: no se ha cambiado nada.'; }
 });
 $('btnExportCsv').onclick = () => {
+  if (clientGuard('importMsg')) return;
   const real = Store.withoutDemo(state).trades;
   if (!real.length) { $('importMsg').textContent = 'No hay operaciones que exportar todavía.'; return; }
   const blob = new Blob([Importer.toCSV(real)], { type: 'text/csv' });
@@ -185,6 +195,7 @@ $('btnExportCsv').onclick = () => {
   $('importMsg').textContent = `Exportadas ${real.length} operaciones en CSV.`;
 };
 $('importJson').addEventListener('change', async e => {
+  if (clientGuard('importMsg')) { e.target.value = ''; return; }
   try {
     const clean = Importer.validateState(JSON.parse(await e.target.files[0].text()));
     if (!clean) throw new Error('formato');
@@ -262,6 +273,7 @@ $('quickForm').addEventListener('submit', e => {
   $('qProfit').value = ''; closeQuick();
 });
 $('btnWipe').onclick = () => {
+  if (clientGuard('importMsg')) return;
   if (confirm('¿Borrar todas tus operaciones, psicología y ajustes de este navegador?')) {
     Store.wipe(); AI.wipe(); aiCfg = AI.load(); state = Store.load(); render(); renderAiCfg();
     $('importMsg').textContent = 'Datos borrados.';
@@ -515,6 +527,7 @@ $('btnMontecarlo').onclick = runMontecarlo;
 $('psyTags').innerHTML = TAGS.map(t =>
   `<label class="tag"><input type="checkbox" value="${t}"> ${t}</label>`).join('');
 $('btnPsySave').onclick = () => {
+  if (clientGuard('psyMsg')) return;
   const d = $('psyDate').value || today();
   state.psychology[d] = {
     mood: $('psyMood').value, plan: $('psyPlan').value,
@@ -542,6 +555,7 @@ $('btnCalc').onclick = () => {
 
 // --- Ajustes y día ---
 $('btnSettings').onclick = () => {
+  if (clientGuard('setMsg')) return;
   const capital = +$('setCapital').value;
   if (!(capital > 0)) { $('setMsg').textContent = 'El capital inicial debe ser mayor que 0 para calcular el drawdown.'; return; }
   state.settings = { capital, riskPct: +$('setRisk').value || 0, currency: $('setCurrency').value };
@@ -707,6 +721,7 @@ if (new URLSearchParams(location.search).has('demo') && !state.trades.length) {
     ['2026-12-15T09:05:00','EURUSD','VENTA',12],['2026-12-15T10:20:00','GBPUSD','COMPRA',35],
     ['2026-12-15T12:00:00','XAUUSD','VENTA',13],['2026-12-15T16:00:00','US500','VENTA',-30]
   ];
+  Store.blocked = true; // demo: tampoco tocar el almacenamiento real
   state.trades = demo.map(([date, symbol, direction, profit], i) =>
     ({ id: 'demo-' + i, date: new Date(date).toISOString(), symbol, direction, entry: NaN, exit: NaN, volume: 0.1, strategy: 'Ejemplo', profit }));
 }
