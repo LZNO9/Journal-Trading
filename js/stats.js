@@ -103,6 +103,38 @@ const Stats = {
       finalReal: bal, finalProj: proj[proj.length - 1], finalClean: clean,
       excluded: exclN, excludedPnl: exclPnl, n: sorted.length };
   },
+  // T-006: métricas en R. Sin R definido, la operación se excluye y se declara.
+  rStats(trades) {
+    const withR = trades.filter(t => t.r != null && isFinite(t.r));
+    const seg = list => {
+      const lr = list.filter(t => t.r != null && isFinite(t.r));
+      const sum = this.summary(list);
+      const totalR = lr.reduce((a, t) => a + t.r, 0);
+      const gW = lr.filter(t => t.r > 0).reduce((a, t) => a + t.r, 0);
+      const gL = Math.abs(lr.filter(t => t.r < 0).reduce((a, t) => a + t.r, 0));
+      let peak = 0, bal = 0, ddR = 0;
+      [...lr].sort((a, b) => new Date(a.date) - new Date(b.date)).forEach(t => {
+        bal += t.r; peak = Math.max(peak, bal); ddR = Math.max(ddR, peak - bal);
+      });
+      return { n: list.length, nR: lr.length, sinR: list.length - lr.length,
+        pnl: sum.pnl, winrate: sum.winrate, totalR,
+        expectancyR: lr.length ? totalR / lr.length : 0,
+        profitFactorR: gL ? gW / gL : (gW ? Infinity : 0), drawdownR: ddR };
+    };
+    return { ...seg(trades),
+      entrable: seg(trades.filter(t => t.entrable)),
+      resto: seg(trades.filter(t => !t.entrable)) };
+  },
+  // T-006: filtros combinables estrategia/par/sesión/fecha
+  filterTrades(trades, f) {
+    f = f || {};
+    return trades.filter(t =>
+      (!f.strategy || (t.strategy || '') === f.strategy) &&
+      (!f.symbol || t.symbol === f.symbol) &&
+      (!f.session || this.sessionOf(t.date) === f.session) &&
+      (!f.from || t.date.slice(0, 10) >= f.from) &&
+      (!f.to || t.date.slice(0, 10) <= f.to));
+  },
   percentile(sortedArr, q) {
     if (!sortedArr.length) return 0;
     const i = Math.min(sortedArr.length - 1, Math.max(0, Math.floor(q * sortedArr.length)));

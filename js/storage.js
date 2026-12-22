@@ -10,7 +10,7 @@ const Store = {
   },
   // La demo (?demo=1) vive solo en pantalla: nunca se guarda ni se exporta.
   withoutDemo(state) {
-    return { ...state, trades: (state.trades || []).filter(t => !String(t.id).startsWith('demo-')) };
+    return { ...state, trades: (state.trades || []).filter(t => !/^(demo|sample)-/.test(String(t.id))) };
   },
   save(state) { localStorage.setItem(this.KEY, JSON.stringify(this.withoutDemo(state))); },
   wipe() { localStorage.removeItem(this.KEY); }

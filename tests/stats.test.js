@@ -52,4 +52,51 @@ const Store = require('../js/storage.js');
 const mixed = Store.withoutDemo({ trades: [{ id: 'demo-0', profit: 22 }, { id: 'manual-1', profit: 5 }], settings: {} });
 assert.strictEqual(mixed.trades.length, 1);
 assert.strictEqual(mixed.trades[0].id, 'manual-1');
-console.log('OK: n=8 pnl=57.50 PF=' + s.profitFactor.toFixed(4) + ' esperanza=' + s.expectancy.toFixed(4) + ' DD=' + dd.toFixed(4) + '% periodo ' + per.from + '..' + per.to + ' demo-filtrada=1');
+// --- T-006: importador VWAP ficticio (mapeo, R por riesgo, ⭐, dedupe, rechazadas) ---
+const vwapCsv = [
+  'id,fecha,par,direccion,entrada,salida,volumen,estrategia,resultado,riesgo,entrable',
+  'V1,2026-12-14 09:15,EURUSD,COMPRA,1.0840,1.0862,0.10,VWAP,50,25,⭐',
+  'V2,2026-12-14 10:30,XAUUSD,VENTA,3720,3731,0.05,VWAP,-25,25,',
+  'V3,2026-12-15 09:05,GBPUSD,COMPRA,1.2840,1.2875,0.10,VWAP,75,,⭐',
+  'V4,fecha-mala,EURUSD,COMPRA,1,2,0.10,VWAP,10,25,'
+].join('\n');
+const vp = Importer.parseCSV(vwapCsv);
+const vmap = Importer.detect(vp.headers);
+const vimp = Importer.toTrades(vp.headers, vp.rows, vmap);
+assert.strictEqual(vimp.trades.length, 3);
+assert.strictEqual(vimp.rejected.length, 1);
+assert.strictEqual(vimp.rejected[0].reason, 'fecha no válida');
+assert.strictEqual(vimp.trades[0].id, 'imp-V1');
+assert.ok(Math.abs(vimp.trades[0].r - 2) < 1e-9);        // 50/25
+assert.ok(Math.abs(vimp.trades[1].r + 1) < 1e-9);        // -25/25
+assert.strictEqual(vimp.trades[2].r, null);              // sin R ni riesgo: fuera de métricas R
+assert.strictEqual(vimp.trades[0].entrable, true);
+assert.strictEqual(vimp.trades[1].entrable, false);
+// dedupe por id al reimportar el mismo registro
+const again = Importer.toTrades(vp.headers, vp.rows, vmap).trades;
+const known = new Set(vimp.trades.map(t => t.id));
+assert.strictEqual(again.filter(t => !known.has(t.id)).length, 0);
+// métricas R y ⭐/resto
+const rs = Stats.rStats(vimp.trades);
+assert.strictEqual(rs.n, 3); assert.strictEqual(rs.nR, 2); assert.strictEqual(rs.sinR, 1);
+assert.ok(Math.abs(rs.totalR - 1) < 1e-9);
+assert.ok(Math.abs(rs.expectancyR - 0.5) < 1e-9);
+assert.ok(Math.abs(rs.profitFactorR - 2) < 1e-9);
+assert.ok(Math.abs(rs.drawdownR - 1) < 1e-9);
+assert.strictEqual(rs.entrable.n, 2); assert.strictEqual(rs.entrable.nR, 1);
+assert.ok(Math.abs(rs.entrable.totalR - 2) < 1e-9);
+assert.strictEqual(rs.resto.n, 1);
+assert.ok(Math.abs(rs.resto.totalR + 1) < 1e-9);
+// filtros combinables
+assert.strictEqual(Stats.filterTrades(vimp.trades, { strategy: 'VWAP', symbol: 'EURUSD' }).length, 1);
+assert.strictEqual(Stats.filterTrades(vimp.trades, { from: '2026-12-15' }).length, 1);
+assert.strictEqual(Stats.filterTrades(vimp.trades, { to: '2026-12-14' }).length, 2);
+assert.strictEqual(Stats.filterTrades(vimp.trades, {}).length, 3);
+// copia de seguridad: r/entrable sobreviven a validar/restaurar
+const restored = Importer.validateState({ version: 2, trades: vimp.trades, settings: { capital: 1000 } });
+assert.strictEqual(restored.trades.length, 3);
+assert.ok(Math.abs(restored.trades[0].r - 2) < 1e-9);
+assert.strictEqual(restored.trades[0].entrable, true);
+// modo cliente/demo nunca se persiste
+assert.strictEqual(Store.withoutDemo({ trades: [{ id: 'sample-1' }, { id: 'imp-V1' }] }).trades.length, 1);
+console.log('OK: n=8 pnl=57.50 PF=' + s.profitFactor.toFixed(4) + ' esperanza=' + s.expectancy.toFixed(4) + ' DD=' + dd.toFixed(4) + '% periodo ' + per.from + '..' + per.to + ' demo-filtrada=1 T-006 vwap/R/filtros/copia=OK');

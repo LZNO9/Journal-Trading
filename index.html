@@ -34,6 +34,23 @@
 </aside>
 
 <main>
+  <div class="card filters" id="filters" aria-label="Filtros">
+    <div class="row wrap">
+      <strong>Filtros</strong>
+      <label>Estrategia <select id="fStrategy"><option value="">Todas</option></select></label>
+      <label>Par <select id="fSymbol"><option value="">Todos</option></select></label>
+      <label>Sesión <select id="fSession"><option value="">Todas</option></select></label>
+      <label>Desde <input type="date" id="fFrom"></label>
+      <label>Hasta <input type="date" id="fTo"></label>
+      <button class="btn" type="button" id="btnClearFilters">Quitar filtros</button>
+      <span class="muted" id="filterInfo" role="status"></span>
+    </div>
+  </div>
+  <p class="backup-warn" role="note">⚠️ Tus datos viven <strong>solo en este navegador</strong>: sin copia de seguridad se pierden si borras los datos del navegador. Exporta tu copia JSON de vez en cuando.</p>
+  <div class="card client-banner hidden" id="clientBanner">
+    <strong>🎓 Modo cliente:</strong> estás viendo datos de <strong>ejemplo</strong>, separados de tus datos reales. Nada de esto se guarda ni se exporta.
+    <button class="btn primary" type="button" id="btnExitClient">Salir del modo cliente</button>
+  </div>
   <section class="hero" id="hero" aria-label="Resumen de tu cabina">
     <div class="hero-head">
       <div>
@@ -103,6 +120,9 @@
       <label>Beneficio / P&L <input type="number" id="qProfit" step="any" placeholder="25.50 o -12" required></label>
       <label>Volumen (opcional) <input type="number" id="qVolume" step="any" placeholder="0.10"></label>
       <label>Estrategia (opcional) <input type="text" id="qStrategy" placeholder="VWAP"></label>
+      <label>Resultado en R (opcional) <input type="number" id="qR" step="any" placeholder="2 o -1"></label>
+      <label class="check"><input type="checkbox" id="qEntrable"> ⭐ ENTRABLE (setup válido)</label>
+      <label>Captura del gráfico (opcional, solo en tu navegador) <input type="file" id="qShot" accept="image/*"></label>
       <button class="btn primary" type="submit">Guardar operación</button>
     </form>
     <p id="quickMsg" class="msg" role="status"></p>
@@ -110,6 +130,7 @@
 
   <section class="importer card" id="importer">
     <h2>Subir archivo del día</h2>
+    <p class="muted"><strong>Registro VWAP:</strong> elige tu <code>registro_operaciones_vwap_spot.csv</code> y se importa sin teclear. Columnas reconocidas: fecha, par/instrumento, dirección, entrada, salida, volumen, estrategia, beneficio/resultado, R (o riesgo en € para calcularla), ⭐ entrable e id/ticket para deduplicar. Todo queda en tu navegador; nada se sube a ningún repo.</p>
     <p class="muted">Arrastra aquí tu CSV o elígelo: exportado de tu bróker (MT4/MT5, cTrader, TradingView…). Si tienes Excel (.xlsx), expórtalo primero a CSV. Tus datos se guardan solo en este navegador.</p>
     <div class="row wrap">
       <label class="btn primary">Elegir archivo CSV<input type="file" id="fileInput" accept=".csv,.txt" hidden></label>
@@ -118,6 +139,7 @@
       <button class="btn" id="btnExportCsv">Exportar operaciones (CSV)</button>
       <label class="btn">Importar copia<input type="file" id="importJson" accept=".json" hidden></label>
       <button class="btn danger" id="btnWipe">Borrar mis datos</button>
+      <button class="btn" id="btnClientMode">🎓 Modo cliente (ejemplo)</button>
     </div>
     <div id="mapping" class="mapping hidden"></div>
     <div id="preview" class="preview hidden"></div>
@@ -137,6 +159,9 @@
     <h2>Análisis</h2>
     <p class="muted" id="sampleInfo"></p>
     <div class="grid stats" id="allStats"></div>
+    <div class="grid stats" id="rStats"></div>
+    <div class="card"><h3>⭐ ENTRABLE contra resto (euros y R, n visible)</h3><div class="tablewrap"><table id="byEntrable"></table></div>
+    <p class="muted" id="rInfo"></p></div>
     <div class="card"><h3>Curva de capital</h3><canvas id="equityChart" height="220"></canvas></div>
     <div class="grid two">
       <div class="card"><h3>Por instrumento</h3><div class="tablewrap"><table id="bySymbol"></table></div></div>
@@ -305,6 +330,13 @@
       </label>
       <button class="btn primary" id="btnSettings">Guardar ajustes</button>
       <p id="setMsg" class="msg"></p>
+      <h3>Copia de seguridad</h3>
+      <p class="muted">Exporta una copia completa (operaciones, psicología y ajustes) e impórtala para restaurar verificada. Sin copia, tus datos se pierden si borras los datos del navegador.</p>
+      <div class="row wrap">
+        <button class="btn primary" type="button" id="btnBackup">Exportar copia completa (JSON)</button>
+        <label class="btn">Restaurar copia<input type="file" id="restoreJson" accept=".json" hidden></label>
+      </div>
+      <p id="backupMsg" class="msg" role="status"></p>
     </div>
   </section>
 </main>

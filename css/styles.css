@@ -362,3 +362,11 @@ body.sheet-open{overflow:hidden}
 .quick-grid label{min-width:0}
 .quick-grid input,.quick-grid select{min-width:0}
 @media(max-width:480px){.quick-grid{grid-template-columns:1fr}}
+
+/* T-006: filtros, aviso copia, modo cliente, captura */
+.filters{padding:.7rem 1rem;margin-bottom:.6rem}
+.filters label{display:flex;align-items:center;gap:.35rem;font-size:.9rem}
+.backup-warn{background:rgba(251,191,36,.12);border:1px solid rgba(251,191,36,.45);border-radius:12px;padding:.55rem .8rem;font-size:.9rem}
+.client-banner{border:1px solid rgba(129,140,248,.6);background:rgba(129,140,248,.12);display:flex;gap:.8rem;align-items:center;flex-wrap:wrap}
+.shot-thumb{max-width:72px;max-height:48px;border-radius:6px;vertical-align:middle}
+.check{display:flex;align-items:center;gap:.4rem}
