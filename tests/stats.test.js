@@ -47,4 +47,9 @@ assert.strictEqual(onlyWins.profitFactor, Infinity); // se muestra como Â«sin pÃ
 const byHour = Stats.groupStats(trades, x => new Date(x.date).getHours() + 'h');
 assert.strictEqual(byHour.reduce((a,g)=>a+g.n,0), 8);
 assert.ok(Math.abs(byHour.reduce((a,g)=>a+g.pnl,0) - 57.5) < 1e-9);
-console.log('OK: n=8 pnl=57.50 PF=' + s.profitFactor.toFixed(4) + ' esperanza=' + s.expectancy.toFixed(4) + ' DD=' + dd.toFixed(4) + '% periodo ' + per.from + '..' + per.to);
+// La demo nunca se persiste ni se exporta mezclada con operaciones reales
+const Store = require('../js/storage.js');
+const mixed = Store.withoutDemo({ trades: [{ id: 'demo-0', profit: 22 }, { id: 'manual-1', profit: 5 }], settings: {} });
+assert.strictEqual(mixed.trades.length, 1);
+assert.strictEqual(mixed.trades[0].id, 'manual-1');
+console.log('OK: n=8 pnl=57.50 PF=' + s.profitFactor.toFixed(4) + ' esperanza=' + s.expectancy.toFixed(4) + ' DD=' + dd.toFixed(4) + '% periodo ' + per.from + '..' + per.to + ' demo-filtrada=1');

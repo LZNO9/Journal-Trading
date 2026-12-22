@@ -8,7 +8,11 @@ const Store = {
     } catch (e) { /* datos corruptos: empezar de cero */ }
     return { trades: [], psychology: {}, settings: { capital: 1000, riskPct: 1, currency: '€' } };
   },
-  save(state) { localStorage.setItem(this.KEY, JSON.stringify(state)); },
+  // La demo (?demo=1) vive solo en pantalla: nunca se guarda ni se exporta.
+  withoutDemo(state) {
+    return { ...state, trades: (state.trades || []).filter(t => !String(t.id).startsWith('demo-')) };
+  },
+  save(state) { localStorage.setItem(this.KEY, JSON.stringify(this.withoutDemo(state))); },
   wipe() { localStorage.removeItem(this.KEY); }
 };
 if (typeof module !== 'undefined') module.exports = Store;

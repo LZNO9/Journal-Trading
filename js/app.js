@@ -115,16 +115,17 @@ $('btnSample').onclick = () => {
   render();
 };
 $('btnExport').onclick = () => {
-  const blob = new Blob([JSON.stringify(state, null, 2)], { type: 'application/json' });
+  const blob = new Blob([JSON.stringify(Store.withoutDemo(state), null, 2)], { type: 'application/json' });
   const a = document.createElement('a');
   a.href = URL.createObjectURL(blob); a.download = 'journal-copia.json'; a.click();
 };
 $('btnExportCsv').onclick = () => {
-  if (!state.trades.length) { $('importMsg').textContent = 'No hay operaciones que exportar todavía.'; return; }
-  const blob = new Blob([Importer.toCSV(state.trades)], { type: 'text/csv' });
+  const real = Store.withoutDemo(state).trades;
+  if (!real.length) { $('importMsg').textContent = 'No hay operaciones que exportar todavía.'; return; }
+  const blob = new Blob([Importer.toCSV(real)], { type: 'text/csv' });
   const a = document.createElement('a');
   a.href = URL.createObjectURL(blob); a.download = 'journal-operaciones.csv'; a.click();
-  $('importMsg').textContent = `Exportadas ${state.trades.length} operaciones en CSV.`;
+  $('importMsg').textContent = `Exportadas ${real.length} operaciones en CSV.`;
 };
 $('importJson').addEventListener('change', async e => {
   try {
