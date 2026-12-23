@@ -4,21 +4,71 @@ const $ = id => document.getElementById(id);
 const TAGS = ['FOMO', 'Revancha', 'Mover stop', 'Sobreoperar', 'Sin plan', 'Tamaño excesivo', 'Salir antes', 'No dejar correr'];
 const money = v => (v >= 0 ? '+' : '') + v.toFixed(2) + ' ' + state.settings.currency;
 const cls = v => v > 0 ? 'pos' : v < 0 ? 'neg' : '';
+// T-004: PF sin pérdidas no se muestra como ∞ (engañoso con n pequeño)
+const pfText = (pf, n) => isFinite(pf) ? pf.toFixed(2) : `sin pérdidas (n=${n})`;
 const dayKey = iso => iso.slice(0, 10);
 const today = () => new Date().toISOString().slice(0, 10);
 
 // --- Navegación ---
-$('tabs').addEventListener('click', e => {
-  const btn = e.target.closest('button[data-view]'); if (!btn) return;
-  document.querySelectorAll('#tabs button').forEach(b => b.classList.toggle('active', b === btn));
-  document.querySelectorAll('.view').forEach(v => v.classList.toggle('hidden', v.id !== 'view-' + btn.dataset.view));
+function showView(view) {
+  document.querySelectorAll('#tabs button').forEach(b => b.classList.toggle('active', b.dataset.view === view));
+  document.querySelectorAll('.bottom-nav button[data-view]').forEach(b => b.classList.toggle('active', b.dataset.view === view));
+  document.querySelectorAll('.view').forEach(v => v.classList.toggle('hidden', v.id !== 'view-' + view));
+  // La cabina (hero + importador) solo vive en la vista Día/Hoy:
+  // al cambiar de apartado cambia toda la pantalla, también IA y Ajustes.
+  const enCabina = view === 'dia';
+  $('hero').classList.toggle('hidden', !enCabina);
+  $('importer').classList.toggle('hidden', !enCabina);
+  window.scrollTo({ top: 0 });
   render();
-  if (btn.dataset.view === 'montecarlo') runMontecarlo();
+  if (view === 'montecarlo') runMontecarlo();
+}
+$('tabs').addEventListener('click', e => {
+  const btn = e.target.closest('button[data-view]'); if (btn) showView(btn.dataset.view);
 });
+document.querySelector('.bottom-nav').addEventListener('click', e => {
+  const btn = e.target.closest('button[data-view]'); if (btn) showView(btn.dataset.view);
+});
+
+// --- T-006: filtros combinables y modo cliente ---
+const filters = { strategy: '', symbol: '', session: '', from: '', to: '' };
+let clientMode = false;
+// T-008: en modo cliente ninguna acción toca el almacenamiento real.
+function clientGuard(msgId) {
+  if (!clientMode) return false;
+  const msg = 'Modo cliente: acción bloqueada para no tocar tus datos reales. Sal del modo cliente para hacerlo.';
+  if (msgId && $(msgId)) $(msgId).textContent = msg;
+  toast(msg);
+  return true;
+}
+const visibleTrades = () => Stats.filterTrades(state.trades, filters);
+function renderFilterOptions() {
+  const fill = (id, values, current) => {
+    const el = $(id);
+    el.innerHTML = '<option value="">' + (id === 'fSymbol' ? 'Todos' : 'Todas') + '</option>' +
+      values.map(v => `<option value="${v}"${v === current ? ' selected' : ''}>${v}</option>`).join('');
+  };
+  fill('fStrategy', [...new Set(state.trades.map(t => t.strategy).filter(Boolean))].sort(), filters.strategy);
+  fill('fSymbol', [...new Set(state.trades.map(t => t.symbol).filter(Boolean))].sort(), filters.symbol);
+  fill('fSession', [...new Set(state.trades.map(t => Stats.sessionOf(t.date)))].sort(), filters.session);
+  const n = visibleTrades().length, total = state.trades.length;
+  const active = Object.values(filters).some(Boolean);
+  $('filterInfo').textContent = active
+    ? `Mostrando n = ${n} de ${total} operaciones (filtros activos)`
+    : `n = ${total} operaciones`;
+}
+[['fStrategy','strategy'],['fSymbol','symbol'],['fSession','session'],['fFrom','from'],['fTo','to']]
+.forEach(([id, key]) => $(id).addEventListener('change', () => { filters[key] = $(id).value; render(); }));
+$('btnClearFilters').onclick = () => {
+  Object.keys(filters).forEach(k => filters[k] = '');
+  ['fFrom','fTo'].forEach(id => $(id).value = '');
+  render();
+};
 
 // --- Importación CSV con mapeo y vista previa ---
 let pending = null;
 $('fileInput').addEventListener('change', async e => {
+  if (clientGuard('importMsg')) { e.target.value = ''; return; }
   const file = e.target.files[0]; if (!file) return;
   const text = await file.text();
   const { headers, rows } = Importer.parseCSV(text);
@@ -28,7 +78,7 @@ $('fileInput').addEventListener('change', async e => {
   renderMapping();
 });
 function renderMapping() {
-  const fields = { date: 'Fecha', symbol: 'Instrumento', direction: 'Dirección', entry: 'Entrada', exit: 'Salida', volume: 'Volumen', strategy: 'Estrategia (opcional)', profit: 'Beneficio/P&L' };
+  const fields = { date: 'Fecha', symbol: 'Instrumento', direction: 'Dirección', entry: 'Entrada', exit: 'Salida', volume: 'Volumen', strategy: 'Estrategia (opcional)', profit: 'Beneficio/P&L', id: 'ID/Ticket (opcional)', r: 'R (opcional)', risk: 'Riesgo € (opcional)', entrable: '⭐ Entrable (opcional)' };
   $('mapping').classList.remove('hidden');
   $('mapping').innerHTML = '<h3>Columnas detectadas (ajústalas si hace falta)</h3>' +
     Object.entries(fields).map(([f, label]) =>
@@ -44,17 +94,18 @@ function renderMapping() {
     if (pending.map.date == null || pending.map.profit == null) {
       $('importMsg').textContent = 'Faltan columnas obligatorias: fecha y beneficio.'; return;
     }
-    const { trades, errors } = Importer.toTrades(pending.headers, pending.rows, pending.map);
+    const { trades, errors, rejected } = Importer.toTrades(pending.headers, pending.rows, pending.map);
     pending.trades = trades;
+    const { fresh: freshPreview, duplicates: dupN } = Importer.dedupe(trades, state.trades.map(t => t.id));
     $('preview').classList.remove('hidden');
-    $('preview').innerHTML = `<h3>Vista previa: ${trades.length} operaciones válidas${errors.length ? `, ${errors.length} filas descartadas` : ''}</h3>
+    $('preview').innerHTML = `<h3>Vista previa: ${freshPreview.length} nuevas · ${dupN} duplicadas · ${rejected.length} rechazadas${rejected.length ? ' (' + rejected.slice(0, 5).map(r => 'fila ' + r.row + ': ' + r.reason).join('; ') + (rejected.length > 5 ? '…' : '') + ')' : ''}</h3>
       <div class="tablewrap"><table><tr><th>Fecha</th><th>Instrumento</th><th>Dirección</th><th>Entrada</th><th>Salida</th><th>Volumen</th><th>P&L</th></tr>
       ${trades.slice(0, 8).map(t => `<tr><td>${t.date.slice(0, 16).replace('T', ' ')}</td><td>${t.symbol}</td><td>${t.direction}</td><td>${t.entry ?? '—'}</td><td>${t.exit ?? '—'}</td><td>${t.volume ?? '—'}</td><td class="${cls(t.profit)}">${money(t.profit)}</td></tr>`).join('')}
       </table></div>
-      <button class="btn primary" id="btnConfirmImport">Guardar ${trades.length} operaciones</button>`;
+      <button class="btn primary" id="btnConfirmImport">Guardar ${freshPreview.length} operaciones nuevas (${dupN} duplicadas omitidas)</button>`;
     $('btnConfirmImport').onclick = () => {
-      const ids = new Set(state.trades.map(t => t.id + t.symbol + t.profit));
-      const fresh = pending.trades.filter(t => !ids.has(t.id + t.symbol + t.profit));
+      if (clientGuard('importMsg')) return;
+      const { fresh } = Importer.dedupe(pending.trades, state.trades.map(t => t.id));
       state.trades.push(...fresh);
       state.trades.sort((a, b) => new Date(a.date) - new Date(b.date));
       Store.save(state);
@@ -81,45 +132,148 @@ importerEl.addEventListener('drop', e => {
 });
 
 // --- Datos de ejemplo, exportar/importar, borrar ---
-$('btnSample').onclick = () => {
+function enterClientMode() {
+  clientMode = true; Store.blocked = true;
   const syms = ['EURUSD', 'GBPUSD', 'XAUUSD', 'US500'];
   const strats = ['VWAP', 'Ruptura', 'Rango'];
   const trades = []; const now = new Date();
   let seed = 42; const rnd = () => (seed = (seed * 1103515245 + 12345) % 2147483648) / 2147483648;
-  const psy = {};
   for (let d = 60; d >= 0; d--) {
     const day = new Date(now); day.setDate(now.getDate() - d);
     if ([0, 6].includes(day.getDay())) continue;
-    const badDay = rnd() > 0.82; // días con errores etiquetados
     for (let i = 0; i < 3; i++) {
       const dt = new Date(day); dt.setHours(9 + i * 3, Math.floor(rnd() * 50));
-      const win = rnd() > (badDay ? 0.62 : 0.42);
+      const win = rnd() > 0.45;
+      const profit = Math.round((win ? rnd() * 60 + 5 : -(rnd() * 35 + 5)) * 100) / 100;
       trades.push({ id: 'sample-' + dt.getTime() + i, date: dt.toISOString(), symbol: syms[(d + i) % 4],
-        strategy: strats[(d + i) % 3],
-        direction: rnd() > 0.5 ? 'COMPRA' : 'VENTA', entry: 1.08, exit: 1.081, volume: 0.1,
-        profit: Math.round((win ? rnd() * 60 + 5 : -(rnd() * 35 + 5)) * 100) / 100 });
+        strategy: strats[(d + i) % 3], direction: rnd() > 0.5 ? 'COMPRA' : 'VENTA',
+        entry: 1.08, exit: 1.081, volume: 0.1, profit,
+        r: Math.round(profit / 25 * 100) / 100, entrable: i === 0 });
     }
-    if (badDay) psy[day.toISOString().slice(0, 10)] =
-      { mood: 'Estresado', plan: 'no', tags: [rnd() > 0.5 ? 'FOMO' : 'Revancha'], note: 'Día de ejemplo con errores.' };
   }
-  state.trades = trades; state.psychology = psy; Store.save(state);
-  $('importMsg').textContent = `Datos de ejemplo cargados: ${trades.length} operaciones ficticias con estrategias y días de error, para probar Mes, Tendencia y Montecarlo.`;
+  state = { ...state, trades, psychology: {} };
+  $('clientBanner').classList.remove('hidden');
+  $('importMsg').textContent = 'Modo cliente: ejemplo ficticio en pantalla, tus datos reales intactos y sin guardar nada.';
   render();
-};
-$('btnExport').onclick = () => {
-  const blob = new Blob([JSON.stringify(state, null, 2)], { type: 'application/json' });
+}
+function exitClientMode() {
+  clientMode = false; Store.blocked = false;
+  state = Store.load();
+  $('clientBanner').classList.add('hidden');
+  $('importMsg').textContent = 'Modo cliente cerrado: vuelves a tus datos reales.';
+  render();
+}
+$('btnClientMode').onclick = enterClientMode;
+$('btnExitClient').onclick = exitClientMode;
+$('btnSample').onclick = enterClientMode;
+function exportBackup() {
+  const data = { ...Store.withoutDemo(state), version: 2, exportedAt: new Date().toISOString() };
+  const blob = new Blob([JSON.stringify(data, null, 2)], { type: 'application/json' });
   const a = document.createElement('a');
   a.href = URL.createObjectURL(blob); a.download = 'journal-copia.json'; a.click();
+  return data.trades.length;
+}
+$('btnExport').onclick = () => { if (clientGuard('importMsg')) return; $('importMsg').textContent = `Copia exportada: ${exportBackup()} operaciones.`; };
+$('btnBackup').onclick = () => { if (clientGuard('backupMsg')) return; $('backupMsg').textContent = `Copia completa exportada: ${exportBackup()} operaciones. Guárdala fuera del navegador.`; };
+$('restoreJson').addEventListener('change', async e => {
+  if (clientGuard('backupMsg')) { e.target.value = ''; return; }
+  try {
+    const clean = Importer.validateState(JSON.parse(await e.target.files[0].text()));
+    if (!clean) throw new Error('formato');
+    state = clean; clientMode = false; $('clientBanner').classList.add('hidden');
+    Store.save(state); render();
+    $('backupMsg').textContent = `Copia restaurada y verificada: ${clean.trades.length} operaciones, capital ${clean.settings.capital} ${clean.settings.currency}.`;
+  } catch { $('backupMsg').textContent = 'Esa copia no es válida: no se ha cambiado nada.'; }
+});
+$('btnExportCsv').onclick = () => {
+  if (clientGuard('importMsg')) return;
+  const real = Store.withoutDemo(state).trades;
+  if (!real.length) { $('importMsg').textContent = 'No hay operaciones que exportar todavía.'; return; }
+  const blob = new Blob([Importer.toCSV(real)], { type: 'text/csv' });
+  const a = document.createElement('a');
+  a.href = URL.createObjectURL(blob); a.download = 'journal-operaciones.csv'; a.click();
+  $('importMsg').textContent = `Exportadas ${real.length} operaciones en CSV.`;
 };
 $('importJson').addEventListener('change', async e => {
+  if (clientGuard('importMsg')) { e.target.value = ''; return; }
   try {
-    const data = JSON.parse(await e.target.files[0].text());
-    if (!Array.isArray(data.trades)) throw new Error('formato');
-    state = data; Store.save(state); render();
-    $('importMsg').textContent = 'Copia importada correctamente.';
-  } catch { $('importMsg').textContent = 'Esa copia no es válida.'; }
+    const clean = Importer.validateState(JSON.parse(await e.target.files[0].text()));
+    if (!clean) throw new Error('formato');
+    state = clean; Store.save(state); render();
+    $('importMsg').textContent = `Copia importada y validada: ${clean.trades.length} operaciones.`;
+  } catch { $('importMsg').textContent = 'Esa copia no es válida: no se ha cambiado nada.'; }
+});
+// --- T-005: hoja de registro, chips y toast ---
+let toastTimer = 0;
+function toast(text) {
+  const el = $('toast'); el.textContent = text; el.classList.remove('hidden');
+  clearTimeout(toastTimer); toastTimer = setTimeout(() => el.classList.add('hidden'), 3200);
+}
+function openQuick() {
+  $('quick').classList.remove('hidden'); $('sheetBackdrop').classList.remove('hidden');
+  document.body.classList.add('sheet-open');
+  if (!$('qDate').value) {
+    const now = new Date(); now.setMinutes(now.getMinutes() - now.getTimezoneOffset());
+    $('qDate').value = now.toISOString().slice(0, 16);
+  }
+  setTimeout(() => $('qSymbol').focus(), 60);
+}
+function closeQuick() {
+  $('quick').classList.add('hidden'); $('sheetBackdrop').classList.add('hidden');
+  document.body.classList.remove('sheet-open');
+}
+document.querySelectorAll('[data-open-quick]').forEach(b => b.addEventListener('click', openQuick));
+$('btnOpenQuick').addEventListener('click', openQuick);
+$('btnCloseQuick').addEventListener('click', closeQuick);
+$('sheetBackdrop').addEventListener('click', closeQuick);
+document.addEventListener('keydown', e => { if (e.key === 'Escape') closeQuick(); });
+document.querySelectorAll('.chip[data-symbol]').forEach(chip => chip.addEventListener('click', () => {
+  $('qSymbol').value = chip.dataset.symbol;
+  document.querySelectorAll('.chip[data-symbol]').forEach(c => c.classList.toggle('on', c === chip));
+  $('qProfit').focus();
+}));
+document.querySelectorAll('.chip[data-direction]').forEach(chip => chip.addEventListener('click', () => {
+  $('qDirection').value = chip.dataset.direction;
+  document.querySelectorAll('.chip[data-direction]').forEach(c => c.classList.toggle('on', c === chip));
+}));
+$('btnSampleHero').addEventListener('click', () => $('btnSample').click());
+
+// --- Registro rápido manual (<1 minuto) ---
+$('quickForm').addEventListener('submit', e => {
+  e.preventDefault();
+  const symbol = $('qSymbol').value.trim().toUpperCase();
+  const profit = parseFloat(String($('qProfit').value).replace(',', '.'));
+  if (!symbol || isNaN(profit)) { $('quickMsg').textContent = 'Faltan instrumento o beneficio válido.'; return; }
+  const when = $('qDate').value ? new Date($('qDate').value) : new Date();
+  if (isNaN(when)) { $('quickMsg').textContent = 'Fecha no válida.'; return; }
+  const trade = { id: 'manual-' + when.getTime() + '-' + state.trades.length,
+    date: when.toISOString(), symbol, direction: $('qDirection').value,
+    entry: NaN, exit: NaN, volume: parseFloat($('qVolume').value),
+    strategy: $('qStrategy').value.trim(), profit,
+    r: isFinite(parseFloat($('qR').value)) ? parseFloat($('qR').value) : null,
+    entrable: $('qEntrable').checked };
+  const finish = () => {
+    state.trades.push(trade);
+    state.trades.sort((a, b) => new Date(a.date) - new Date(b.date));
+    if (!clientMode) Store.save(state);
+    render();
+  };
+  const shotFile = $('qShot').files[0];
+  if (shotFile && shotFile.size <= 1500000) {
+    const reader = new FileReader();
+    reader.onload = () => { trade.shot = reader.result; finish(); };
+    reader.onerror = finish;
+    reader.readAsDataURL(shotFile);
+  } else {
+    if (shotFile) $('quickMsg').textContent = 'Captura demasiado grande (>1,5 MB): operación guardada sin captura.';
+    finish();
+  }
+  $('quickMsg').textContent = `Guardada: ${symbol} ${$('qDirection').value} ${money(profit)}. Total en el journal: ${state.trades.length} operaciones.`;
+  toast(`✓ ${symbol} ${money(profit)} guardada`);
+  $('qProfit').value = ''; closeQuick();
 });
 $('btnWipe').onclick = () => {
+  if (clientGuard('importMsg')) return;
   if (confirm('¿Borrar todas tus operaciones, psicología y ajustes de este navegador?')) {
     Store.wipe(); AI.wipe(); aiCfg = AI.load(); state = Store.load(); render(); renderAiCfg();
     $('importMsg').textContent = 'Datos borrados.';
@@ -132,7 +286,9 @@ function statCards(el, items) {
     `<div class="stat ${c === 'pos' ? 'up' : c === 'neg' ? 'down' : ''}"><div class="label">${label}</div><div class="value ${c || ''}">${value}</div></div>`).join('');
 }
 function render() {
-  const trades = state.trades;
+  renderFilterOptions();
+  const trades = visibleTrades();
+  renderHero(trades);
   // Día
   if (!$('dayPicker').value) $('dayPicker').value = trades.length ? dayKey(trades[trades.length - 1].date) : today();
   const day = trades.filter(t => dayKey(t.date) === $('dayPicker').value);
@@ -143,26 +299,61 @@ function render() {
     ['Winrate', ds.winrate.toFixed(0) + ' %'], ['Mejor', money(ds.best), 'pos'],
     ['Peor', money(ds.worst), 'neg'], ['Racha actual', ds.streak]
   ]);
-  $('dayTable').innerHTML = '<tr><th>Hora</th><th>Instrumento</th><th>Dirección</th><th>Entrada</th><th>Salida</th><th>Volumen</th><th>P&L</th></tr>' +
-    (day.map(t => `<tr><td>${t.date.slice(11, 16)}</td><td>${t.symbol}</td><td>${t.direction}</td><td>${t.entry ?? '—'}</td><td>${t.exit ?? '—'}</td><td>${t.volume ?? '—'}</td><td class="${cls(t.profit)}">${money(t.profit)}</td></tr>`).join('') ||
-     '<tr><td colspan="7" class="empty-state"><span class="big">🕯️</span>Sin operaciones ese día.<br>Sube tu archivo o carga los datos de ejemplo para verlo en acción.</td></tr>');
+  $('dayTable').innerHTML = '<tr><th>Hora</th><th>Instrumento</th><th>Dirección</th><th>Entrada</th><th>Salida</th><th>Volumen</th><th>P&L</th><th>R</th><th>⭐</th><th>Captura</th></tr>' +
+    (day.map(t => `<tr><td>${t.date.slice(11, 16)}</td><td>${t.symbol}</td><td>${t.direction}</td><td>${t.entry ?? '—'}</td><td>${t.exit ?? '—'}</td><td>${t.volume ?? '—'}</td><td class="${cls(t.profit)}">${money(t.profit)}</td><td>${t.r != null && isFinite(t.r) ? t.r.toFixed(2) + 'R' : '—'}</td><td>${t.entrable ? '⭐' : ''}</td><td>${t.shot ? `<a href="${t.shot}" target="_blank" rel="noopener"><img class="shot-thumb" src="${t.shot}" alt="Captura de la operación"></a>` : '—'}</td></tr>`).join('') ||
+     '<tr><td colspan="10" class="empty-state"><span class="big">🕯️</span>Sin operaciones ese día.<br>Sube tu archivo o carga los datos de ejemplo para verlo en acción.</td></tr>');
   // Análisis
   const s = Stats.summary(trades);
+  const per = Stats.period(trades);
+  $('sampleInfo').textContent = per.n
+    ? `Muestra: n = ${per.n} operaciones · Periodo: ${per.from} a ${per.to}` +
+      (per.n < 30 ? ' · Muestra pequeña (<30): las cifras orientan, no concluyen.' : '')
+    : 'Sin operaciones todavía: registra la primera arriba o importa tu CSV.';
   statCards($('allStats'), [
     ['P&L total', money(s.pnl), cls(s.pnl)], ['Operaciones', s.n],
     ['Winrate', s.winrate.toFixed(1) + ' %'],
-    ['Profit factor', isFinite(s.profitFactor) ? s.profitFactor.toFixed(2) : '∞'],
+    ['Profit factor', pfText(s.profitFactor, s.n)],
     ['R medio (ganancia/pérdida)', s.rMultiple.toFixed(2)],
     ['Esperanza por operación', money(s.expectancy), cls(s.expectancy)],
     ['Mejor racha', '+' + s.bestStreak], ['Peor racha', s.worstStreak]
   ]);
+  const rs = Stats.rStats(trades);
+  const rFmt = v => (v >= 0 ? '+' : '') + v.toFixed(2) + 'R';
+  statCards($('rStats'), [
+    ['Total en R (n=' + rs.nR + ')', rFmt(rs.totalR), cls(rs.totalR)],
+    ['Esperanza R/op (n=' + rs.nR + ')', rFmt(rs.expectancyR), cls(rs.expectancyR)],
+    ['PF en R (n=' + rs.nR + ')', pfText(rs.profitFactorR, rs.nR)],
+    ['Drawdown en R (n=' + rs.nR + ')', rs.drawdownR.toFixed(2) + 'R', 'neg'],
+    ['Sin R definido (fuera de métricas R)', rs.sinR + ' de ' + rs.n]
+  ]);
+  $('byEntrable').innerHTML = '<tr><th>Grupo</th><th>n</th><th>n con R</th><th>Winrate</th><th>P&L</th><th>Total R</th><th>Esperanza R</th><th>PF R</th><th>DD R</th></tr>' +
+    [['⭐ ENTRABLE', rs.entrable], ['Resto', rs.resto]].map(([label, g]) =>
+      `<tr><td>${label}</td><td>${g.n}</td><td>${g.nR}</td><td>${g.winrate.toFixed(0)} %</td>` +
+      `<td class="${cls(g.pnl)}">${money(g.pnl)}</td><td class="${cls(g.totalR)}">${rFmt(g.totalR)}</td>` +
+      `<td class="${cls(g.expectancyR)}">${rFmt(g.expectancyR)}</td><td>${pfText(g.profitFactorR, g.nR)}</td>` +
+      `<td>${g.drawdownR.toFixed(2)}R</td></tr>`).join('');
+  $('rInfo').textContent = `Muestra: n = ${rs.n} operaciones (${per.from || '—'} a ${per.to || '—'}); métricas R sobre n = ${rs.nR}, excluidas ${rs.sinR} sin R definido.`;
   Charts.line($('equityChart'), Stats.equity(trades, state.settings.capital));
-  $('bySymbol').innerHTML = '<tr><th>Instrumento</th><th>Ops</th><th>Winrate</th><th>P&L</th></tr>' +
-    Stats.groupBy(trades, t => t.symbol).map(g =>
-      `<tr><td>${g.key}</td><td>${g.n}</td><td>${(g.wins / g.n * 100).toFixed(0)} %</td><td class="${cls(g.pnl)}">${money(g.pnl)}</td></tr>`).join('');
+  const groupTable = (el, rows) => {
+    el.innerHTML = '<tr><th>Grupo</th><th>n</th><th>Winrate</th><th>Esperanza/op</th><th>PF</th><th>P&L</th></tr>' +
+      (rows.map(g => `<tr><td>${g.key}</td><td>${g.n}</td><td>${g.winrate.toFixed(0)} %</td>` +
+        `<td class="${cls(g.expectancy)}">${money(g.expectancy)}</td>` +
+        `<td>${pfText(g.profitFactor, g.n)}</td>` +
+        `<td class="${cls(g.pnl)}">${money(g.pnl)}</td></tr>`).join('') ||
+       '<tr><td colspan="6" class="empty-state">Sin datos todavía.</td></tr>');
+  };
+  groupTable($('bySymbol'), Stats.groupStats(trades, t => t.symbol));
+  groupTable($('bySession'), Stats.groupStats(trades, t => Stats.sessionOf(t.date)));
   const byHour = Stats.groupBy(trades, t => new Date(t.date).getHours() + 'h')
     .sort((a, b) => parseInt(a.key) - parseInt(b.key));
   Charts.bars($('hourChart'), byHour);
+  const byHourStats = Stats.groupStats(trades, x => new Date(x.date).getHours() + 'h')
+    .sort((a, b) => parseInt(a.key) - parseInt(b.key));
+  $('byHour').innerHTML = '<tr><th>Hora</th><th>n</th><th>Winrate</th><th>Esperanza/op</th><th>PF</th><th>P&L</th></tr>' +
+    (byHourStats.map(g => `<tr><td>${g.key}</td><td>${g.n}</td><td>${g.winrate.toFixed(0)} %</td>` +
+      `<td class="${cls(g.expectancy)}">${money(g.expectancy)}</td><td>${pfText(g.profitFactor, g.n)}</td>` +
+      `<td class="${cls(g.pnl)}">${money(g.pnl)}</td></tr>`).join('') ||
+     '<tr><td colspan="6" class="empty-state">Sin datos todavía.</td></tr>');
   const dowNames = ['Dom', 'Lun', 'Mar', 'Mié', 'Jue', 'Vie', 'Sáb'];
   const byDow = Stats.groupBy(trades, t => dowNames[new Date(t.date).getDay()])
     .sort((a, b) => dowNames.indexOf(a.key) - dowNames.indexOf(b.key));
@@ -182,7 +373,7 @@ function render() {
   statCards($('riskStats'), [
     ['Capital inicial', state.settings.capital + ' ' + state.settings.currency],
     ['Capital actual', (state.settings.capital + s.pnl).toFixed(2) + ' ' + state.settings.currency, cls(s.pnl)],
-    ['Drawdown máximo', dd.toFixed(1) + ' %', 'neg'],
+    ['Drawdown máximo', dd === null ? 'Capital no válido (>0)' : dd.toFixed(1) + ' %', 'neg'],
     ['Riesgo objetivo / operación', state.settings.riskPct + ' %'],
     ['Pérdida media real', money(-s.avgLoss), 'neg'],
     ['Peor día', worstDay ? `${worstDay.key}: ${money(worstDay.pnl)}` : '—', 'neg']
@@ -218,7 +409,7 @@ function renderWeek(trades) {
   const topTag = Object.entries(tags).sort((a, b) => b[1] - a[1])[0];
   $('weekReview').innerHTML = week.length ? `
     <p><strong>Esta semana:</strong> ${s.n} operaciones, P&L <span class="${cls(s.pnl)}">${money(s.pnl)}</span>,
-    winrate ${s.winrate.toFixed(0)} %, profit factor ${isFinite(s.profitFactor) ? s.profitFactor.toFixed(2) : '∞'}.</p>
+    winrate ${s.winrate.toFixed(0)} %, profit factor ${pfText(s.profitFactor, s.n)}.</p>
     <p><strong>Mejor instrumento:</strong> ${bySym[0]?.key ?? '—'} (${bySym[0] ? money(bySym[0].pnl) : ''}).
     <strong>Peor:</strong> ${bySym[bySym.length - 1]?.key ?? '—'} (${bySym.length ? money(bySym[bySym.length - 1].pnl) : ''}).</p>
     <p><strong>Disciplina:</strong> plan seguido ${planOk} de ${psyDays.length} días registrados.
@@ -307,7 +498,7 @@ function renderMontecarloOptions(trades) {
 }
 function runMontecarlo() {
   const [kind, name] = ($('mcStrategy').value || '').split(':');
-  const trades = kind ? state.trades.filter(t => t[kind] === name) : state.trades;
+  const base = visibleTrades(); const trades = kind ? base.filter(t => t[kind] === name) : base;
   const sims = +$('mcSims').value || 2000;
   if (!trades.length) {
     $('mcWarn').textContent = 'Sin operaciones para simular. Sube tu archivo o carga los datos de ejemplo.';
@@ -336,6 +527,7 @@ $('btnMontecarlo').onclick = runMontecarlo;
 $('psyTags').innerHTML = TAGS.map(t =>
   `<label class="tag"><input type="checkbox" value="${t}"> ${t}</label>`).join('');
 $('btnPsySave').onclick = () => {
+  if (clientGuard('psyMsg')) return;
   const d = $('psyDate').value || today();
   state.psychology[d] = {
     mood: $('psyMood').value, plan: $('psyPlan').value,
@@ -355,7 +547,7 @@ $('psyDate').addEventListener('change', () => {
 $('btnCalc').onclick = () => {
   const cap = +$('calcCapital').value, risk = +$('calcRisk').value,
         stop = +$('calcStop').value, pip = +$('calcPip').value;
-  if (!cap || !risk || !stop || !pip) { $('calcOut').textContent = 'Rellena todos los campos.'; return; }
+  if (!(cap > 0) || !risk || !stop || !pip) { $('calcOut').textContent = 'Rellena todos los campos con capital mayor que 0.'; return; }
   const riskMoney = cap * risk / 100;
   const lots = riskMoney / (stop * pip);
   $('calcOut').textContent = `Riesgo: ${riskMoney.toFixed(2)} ${state.settings.currency} → tamaño aprox. ${lots.toFixed(2)} lotes.`;
@@ -363,7 +555,10 @@ $('btnCalc').onclick = () => {
 
 // --- Ajustes y día ---
 $('btnSettings').onclick = () => {
-  state.settings = { capital: +$('setCapital').value || 0, riskPct: +$('setRisk').value || 0, currency: $('setCurrency').value };
+  if (clientGuard('setMsg')) return;
+  const capital = +$('setCapital').value;
+  if (!(capital > 0)) { $('setMsg').textContent = 'El capital inicial debe ser mayor que 0 para calcular el drawdown.'; return; }
+  state.settings = { capital, riskPct: +$('setRisk').value || 0, currency: $('setCurrency').value };
   Store.save(state); $('setMsg').textContent = 'Ajustes guardados.'; render();
 };
 $('dayPicker').addEventListener('change', render);
@@ -445,6 +640,92 @@ $('btnAiAsk').onclick = () => {
   if (!q) { $('aiMsg').textContent = 'Escribe tu pregunta o usa uno de los análisis de arriba.'; return; }
   runAi('libre', q);
 };
+
+// --- T-005: cabina (hero KPI, curva, heatmap, donut) ---
+let heroCounted = false;
+function countUp(el, target, fmt) {
+  const reduced = matchMedia('(prefers-reduced-motion: reduce)').matches;
+  if (reduced || heroCounted || !isFinite(target)) { el.textContent = fmt(target); return; }
+  heroCounted = true;
+  const t0 = performance.now(), dur = 650;
+  const step = now => {
+    const k = Math.min(1, (now - t0) / dur);
+    el.textContent = fmt(target * (1 - Math.pow(1 - k, 3)));
+    if (k < 1) requestAnimationFrame(step);
+  };
+  requestAnimationFrame(step);
+}
+function renderHero(trades) {
+  const s = Stats.summary(trades);
+  const per = Stats.period(trades);
+  const dd = Stats.drawdown(trades, state.settings.capital);
+  $('emptyHero').classList.toggle('hidden', trades.length > 0);
+  $('heroPeriod').textContent = per.n
+    ? `n = ${per.n} operaciones · ${per.from} a ${per.to}` + (per.n < 30 ? ' · muestra pequeña: orienta, no concluye' : '')
+    : 'Registra tu primera operación y la cabina cobra vida.';
+  $('heroTitle').textContent = per.n ? 'Cómo vas' : 'Tu cabina de trading';
+  statCards($('heroStats'), [
+    ['P&L total', '<span id="heroPnl">' + money(s.pnl) + '</span>', cls(s.pnl)],
+    ['Esperanza / op', money(s.expectancy), cls(s.expectancy)],
+    ['Profit factor', pfText(s.profitFactor, s.n)],
+    ['Winrate', s.winrate.toFixed(1) + ' %'],
+    ['Drawdown máx', dd === null ? 'Capital no válido (>0)' : dd.toFixed(2) + ' %', 'neg']
+  ]);
+  const pnlEl = $('heroPnl'); if (pnlEl && per.n) countUp(pnlEl, s.pnl, v => money(v));
+  $('heroChartInfo').textContent = per.n ? `n = ${per.n} · ${per.from} a ${per.to}` : '';
+  Charts.line($('heroChart'), Stats.equity(trades, state.settings.capital));
+  $('heroStreak').textContent = per.n
+    ? (s.streak > 0 ? `🔥 Racha: +${s.streak} ganadoras seguidas` : s.streak < 0 ? `Racha: ${s.streak} perdedoras seguidas, respira` : 'Sin racha activa')
+    : '';
+  const last = trades.length ? [...trades].sort((a, b) => new Date(b.date) - new Date(a.date))[0] : null;
+  $('heroLast').textContent = last
+    ? `Última: ${last.symbol} ${last.direction || ''} ${money(last.profit)} · ${last.date.slice(0, 10)}`
+    : '';
+  // Donut winrate
+  const C = 2 * Math.PI * 50;
+  $('donutVal').style.strokeDasharray = C;
+  $('donutVal').style.strokeDashoffset = C * (1 - (per.n ? s.winrate / 100 : 0));
+  $('donutPct').textContent = per.n ? s.winrate.toFixed(0) + ' %' : '—';
+  $('donutN').textContent = per.n ? `${s.wins}G · ${s.losses}P` : '';
+  $('donutInfo').textContent = per.n ? `n = ${per.n} · ${per.from} a ${per.to}` : 'Sin operaciones todavía.';
+  // Heatmap constancia: últimas 15 semanas
+  const daily = Stats.dailyPnl(trades);
+  const maxAbs = Math.max(...Object.values(daily).map(d => Math.abs(d.pnl)), 1);
+  const todayD = new Date(); todayD.setHours(0, 0, 0, 0);
+  const start = new Date(todayD); start.setDate(start.getDate() - ((start.getDay() + 6) % 7) - 14 * 7);
+  let cells = '';
+  for (let i = 0; i < 15 * 7; i++) {
+    const d = new Date(start); d.setDate(start.getDate() + i);
+    const key = d.toISOString().slice(0, 10);
+    const info = daily[key];
+    const future = d > todayD;
+    let style = '', clsName = 'hm-cell';
+    if (info) {
+      const a = (0.25 + 0.75 * Math.abs(info.pnl) / maxAbs).toFixed(2);
+      style = info.pnl > 0 ? `background:rgba(52,211,153,${a})` : info.pnl < 0 ? `background:rgba(251,113,133,${a})` : 'background:rgba(251,191,36,.55)';
+      clsName += ' traded';
+    }
+    cells += `<span class="${clsName}${future ? ' future' : ''}" style="${style}" title="${key}${info ? ': ' + money(info.pnl) + ' en ' + info.n + ' ops' : ''}"></span>`;
+  }
+  $('heatmap').innerHTML = cells;
+  const tradedDays = Object.keys(daily).length;
+  $('heatmapInfo').textContent = per.n
+    ? `${tradedDays} días operados · n = ${per.n} · ${per.from} a ${per.to}. Verde menta gana, coral pierde, ámbar plano.`
+    : 'Cada cuadro es un día: registra y empieza tu racha de constancia.';
+}
+// ?demo=1: ejemplo ficticio n=8 para previsualizar sin tocar datos guardados
+if (new URLSearchParams(location.search).has('demo') && !state.trades.length) {
+  const demo = [
+    ['2026-12-14T09:15:00','EURUSD','COMPRA',22],['2026-12-14T10:30:00','GBPUSD','VENTA',-15],
+    ['2026-12-14T11:45:00','XAUUSD','COMPRA',52.5],['2026-12-14T15:30:00','US500','COMPRA',-32],
+    ['2026-12-15T09:05:00','EURUSD','VENTA',12],['2026-12-15T10:20:00','GBPUSD','COMPRA',35],
+    ['2026-12-15T12:00:00','XAUUSD','VENTA',13],['2026-12-15T16:00:00','US500','VENTA',-30]
+  ];
+  Store.blocked = true; // demo: tampoco tocar el almacenamiento real
+  state.trades = demo.map(([date, symbol, direction, profit], i) =>
+    ({ id: 'demo-' + i, date: new Date(date).toISOString(), symbol, direction, entry: NaN, exit: NaN, volume: 0.1, strategy: 'Ejemplo', profit }));
+}
+
 renderAiCfg();
 
 render();

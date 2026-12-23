@@ -1,0 +1,2287 @@
+<!DOCTYPE html>
+<html lang="es">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0, viewport-fit=cover">
+<meta name="theme-color" content="#0B1020">
+<title>Journal de Trading — Diario de operaciones</title>
+<meta name="description" content="Journal de trading gratuito y privado: importa el archivo de tu bróker, analiza tu día, tu riesgo y tu psicología. Tus datos nunca salen de tu navegador.">
+<style>
+/* Journal de Trading v3 — tema oscuro premium.
+   Patrones: tarjetas KPI con jerarquía (journals tipo TradeZella),
+   navy casi negro, bordes hairline, números tabulares y verde/rojo
+   solo con significado (dashboards fintech tipo Stripe/Linear). */
+:root{
+  --bg:#070b12; --bg2:#0a101b;
+  --surface:#101826; --surface2:#0c1320; --surface3:#141e30;
+  --border:rgba(148,170,205,.14); --border-strong:rgba(148,170,205,.28);
+  --text:#eef2f8; --muted:#93a3ba; --faint:#64748e;
+  --accent:#7c6cff; --accent2:#22d3ee;
+  --green:#00e887; --green-dim:rgba(0,232,135,.12);
+  --red:#ff3b5c; --red-dim:rgba(255,59,92,.12);
+  --amber:#ffb224;
+  --radius:16px; --radius-sm:10px;
+  --shadow:0 18px 40px rgba(0,0,0,.42),0 2px 8px rgba(0,0,0,.30);
+  --font:"Inter",system-ui,-apple-system,"Segoe UI",Roboto,"Helvetica Neue",sans-serif;
+}
+*{box-sizing:border-box}
+html{scroll-behavior:smooth}
+body{
+  margin:0;font-family:var(--font);color:var(--text);line-height:1.5;
+  background:
+    radial-gradient(900px 480px at 85% -10%,rgba(124,108,255,.16),transparent 60%),
+    radial-gradient(760px 420px at -10% 0%,rgba(34,211,238,.10),transparent 55%),
+    radial-gradient(700px 500px at 50% 115%,rgba(0,232,135,.05),transparent 60%),
+    linear-gradient(180deg,var(--bg2),var(--bg) 320px);
+  background-attachment:fixed;min-height:100vh;
+  font-variant-numeric:tabular-nums;-webkit-font-smoothing:antialiased;
+}
+::selection{background:rgba(124,108,255,.45)}
+.layout{display:grid;grid-template-columns:238px minmax(0,1fr);max-width:1440px;margin:0 auto}
+
+/* ---------- Barra lateral ---------- */
+.sidebar{
+  position:sticky;top:0;height:100vh;padding:26px 18px;display:flex;flex-direction:column;gap:26px;
+  border-right:1px solid var(--border);
+  background:linear-gradient(180deg,rgba(16,24,38,.72),rgba(10,16,27,.55));
+  backdrop-filter:blur(14px);z-index:20;
+}
+.brand{display:flex;align-items:center;gap:12px;padding:2px 6px}
+.brand .mark{
+  width:42px;height:42px;border-radius:12px;display:grid;place-items:center;flex:none;
+  background:linear-gradient(140deg,var(--accent),#4f46e5 55%,var(--accent2));
+  box-shadow:0 8px 22px rgba(124,108,255,.45),inset 0 1px 0 rgba(255,255,255,.35);
+}
+.brand .mark svg{width:24px;height:24px}
+.brand-name{font-weight:700;font-size:1.02rem;letter-spacing:-.02em;line-height:1.15}
+.brand-sub{color:var(--faint);font-size:.74rem;letter-spacing:.04em}
+.nav-label{color:var(--faint);font-size:.68rem;font-weight:700;letter-spacing:.14em;text-transform:uppercase;padding:0 10px;margin-bottom:8px}
+.tabs{display:flex;flex-direction:column;gap:3px}
+.tabs button{
+  display:flex;align-items:center;gap:11px;width:100%;text-align:left;cursor:pointer;
+  background:transparent;color:var(--muted);border:1px solid transparent;border-radius:11px;
+  padding:10px 12px;font:inherit;font-size:.92rem;font-weight:500;
+  transition:background .18s,color .18s,transform .18s,border-color .18s;
+}
+.tabs button svg{width:18px;height:18px;flex:none;opacity:.85}
+.tabs button:hover{background:rgba(148,170,205,.08);color:var(--text);transform:translateX(2px)}
+.tabs button.active{
+  color:#fff;border-color:rgba(124,108,255,.45);
+  background:linear-gradient(90deg,rgba(124,108,255,.30),rgba(34,211,238,.10));
+  box-shadow:inset 0 1px 0 rgba(255,255,255,.08),0 6px 18px rgba(79,70,229,.28);
+}
+.tabs button.active svg{opacity:1;color:var(--accent2)}
+.side-note{
+  margin-top:auto;border:1px solid var(--border);border-radius:var(--radius-sm);
+  padding:13px 14px;background:rgba(12,19,32,.65);color:var(--muted);font-size:.8rem;
+}
+.side-note strong{color:var(--green);display:block;margin-bottom:2px;font-size:.82rem}
+
+/* ---------- Contenido ---------- */
+main{padding:30px 34px 12px;min-width:0;max-width:1180px;width:100%;margin:0 auto}
+.view{animation:rise .35s ease both}
+@keyframes rise{from{opacity:0;transform:translateY(8px)}to{opacity:1;transform:none}}
+@media (prefers-reduced-motion:reduce){.view{animation:none}*{transition:none!important}}
+h2{font-size:1.55rem;font-weight:700;letter-spacing:-.025em;margin:10px 0 16px}
+h3{font-size:.98rem;font-weight:650;letter-spacing:-.01em;margin:0 0 14px}
+.muted{color:var(--muted);font-size:.9rem}
+.hidden{display:none!important}
+.row{display:flex;gap:10px;align-items:center}.wrap{flex-wrap:wrap}.between{justify-content:space-between}
+
+.card{
+  background:linear-gradient(180deg,var(--surface3),var(--surface) 130px);
+  border:1px solid var(--border);border-radius:var(--radius);
+  padding:22px;margin:16px 0;box-shadow:var(--shadow);
+}
+.card h3{display:flex;align-items:center;gap:9px}
+.card h3::before{content:"";width:7px;height:7px;border-radius:50%;background:var(--accent2);box-shadow:0 0 10px var(--accent2);flex:none}
+
+/* Importador: zona de subida protagonista */
+.importer{border-style:dashed;border-color:var(--border-strong);position:relative;overflow:hidden}
+.importer::before{
+  content:"";position:absolute;inset:0;pointer-events:none;
+  background:radial-gradient(520px 200px at 12% -40%,rgba(124,108,255,.22),transparent 65%);
+}
+.importer>*{position:relative}
+.importer h2{margin-top:0;font-size:1.3rem}
+.importer.drag{border-color:var(--accent2);box-shadow:0 0 0 3px rgba(34,211,238,.25),var(--shadow)}
+
+/* Botones */
+.btn{
+  display:inline-flex;align-items:center;gap:8px;cursor:pointer;font:inherit;font-size:.92rem;font-weight:550;
+  background:rgba(148,170,205,.08);color:var(--text);border:1px solid var(--border-strong);
+  border-radius:11px;padding:10px 16px;transition:transform .15s,background .15s,border-color .15s,box-shadow .15s;
+}
+.btn:hover{background:rgba(148,170,205,.16);transform:translateY(-1px)}
+.btn:active{transform:translateY(0)}
+.btn.primary{
+  background:linear-gradient(135deg,var(--accent),#5b4fe0);border-color:transparent;color:#fff;
+  box-shadow:0 8px 20px rgba(99,84,255,.38),inset 0 1px 0 rgba(255,255,255,.30);
+}
+.btn.primary:hover{box-shadow:0 12px 26px rgba(99,84,255,.48),inset 0 1px 0 rgba(255,255,255,.30)}
+.btn.danger{color:#ff8fa3}.btn.danger:hover{background:var(--red-dim);border-color:rgba(255,59,92,.45)}
+:focus-visible{outline:2px solid var(--accent2);outline-offset:2px}
+
+/* Tarjetas KPI */
+.grid{display:grid;gap:14px}
+.grid.stats{grid-template-columns:repeat(auto-fit,minmax(168px,1fr));margin:16px 0}
+.grid.two{grid-template-columns:repeat(auto-fit,minmax(320px,1fr))}
+.stat{
+  position:relative;overflow:hidden;border-radius:var(--radius);padding:18px;
+  background:linear-gradient(180deg,var(--surface3),var(--surface));
+  border:1px solid var(--border);box-shadow:0 10px 26px rgba(0,0,0,.30);
+  transition:transform .18s,border-color .18s;
+}
+.stat:hover{transform:translateY(-3px);border-color:var(--border-strong)}
+.stat::after{content:"";position:absolute;inset:auto 0 0;height:3px;background:linear-gradient(90deg,var(--accent),var(--accent2));opacity:.75}
+.stat.up::after{background:linear-gradient(90deg,#00b368,var(--green));box-shadow:0 -2px 14px rgba(0,232,135,.55)}
+.stat.down::after{background:linear-gradient(90deg,#d61f42,var(--red));box-shadow:0 -2px 14px rgba(255,59,92,.55)}
+.stat .label{color:var(--faint);font-size:.72rem;font-weight:700;letter-spacing:.11em;text-transform:uppercase}
+.stat .value{font-size:1.72rem;font-weight:750;letter-spacing:-.03em;line-height:1.15;margin-top:7px;word-break:break-word}
+.pos{color:var(--green);text-shadow:0 0 18px rgba(0,232,135,.35)}
+.neg{color:var(--red);text-shadow:0 0 18px rgba(255,59,92,.32)}
+
+/* Tablas */
+.tablewrap{overflow-x:auto;border-radius:var(--radius-sm)}
+table{width:100%;border-collapse:collapse;font-size:.9rem}
+th,td{padding:11px 12px;border-bottom:1px solid var(--border);text-align:left;white-space:nowrap}
+th{color:var(--faint);font-size:.7rem;font-weight:700;letter-spacing:.11em;text-transform:uppercase}
+tbody tr,table tr{transition:background .14s}
+table tr:hover td{background:rgba(148,170,205,.05)}
+td:last-child,th:last-child{text-align:right}
+.empty-state{text-align:center;color:var(--muted);padding:34px 16px!important;white-space:normal!important}
+.empty-state .big{display:block;font-size:1.9rem;margin-bottom:8px;filter:saturate(.7)}
+
+/* Formularios */
+input,select,textarea{
+  background:rgba(7,11,18,.72);color:var(--text);border:1px solid var(--border-strong);
+  border-radius:11px;padding:11px 13px;margin:6px 0 14px;width:100%;font:inherit;font-size:.95rem;
+  transition:border-color .15s,box-shadow .15s;color-scheme:dark;
+}
+input:hover,select:hover,textarea:hover{border-color:rgba(148,170,205,.45)}
+input:focus,select:focus,textarea:focus{outline:none;border-color:var(--accent);box-shadow:0 0 0 3px rgba(124,108,255,.25)}
+label{display:block;margin:6px 0;color:var(--muted);font-size:.9rem;font-weight:550}
+.row label{flex:1;min-width:170px}
+fieldset{border:1px solid var(--border);border-radius:var(--radius-sm);margin:14px 0;padding:14px}
+legend{color:var(--muted);font-size:.85rem;font-weight:600;padding:0 6px}
+.tag{
+  display:inline-flex;gap:7px;align-items:center;cursor:pointer;user-select:none;
+  border:1px solid var(--border-strong);border-radius:999px;padding:8px 14px;font-size:.88rem;
+  transition:background .15s,border-color .15s,color .15s,transform .15s;
+}
+.tag:hover{transform:translateY(-1px);border-color:rgba(255,59,92,.55)}
+.tag:has(input:checked){background:var(--red-dim);border-color:var(--red);color:#ffd3da;box-shadow:0 0 14px rgba(255,59,92,.30)}
+.tag input{width:auto;margin:0;accent-color:var(--red)}
+.msg{min-height:1.25em;color:var(--muted);font-size:.9rem}
+.mapping,.preview{margin-top:16px;border-top:1px solid var(--border);padding-top:16px}
+canvas{width:100%;display:block}
+.chart-tip{
+  position:fixed;pointer-events:none;z-index:50;opacity:0;transform:translate(-50%,-130%);
+  background:#0b1220;border:1px solid var(--border-strong);border-radius:9px;padding:7px 11px;
+  font-size:.82rem;font-weight:600;box-shadow:var(--shadow);transition:opacity .12s;white-space:nowrap;
+}
+footer{text-align:center;padding:28px 16px 36px;color:var(--faint);font-size:.85rem}
+#weekReview p{margin:10px 0}
+#calTitle{text-transform:capitalize;font-size:1.05rem;min-width:150px;text-align:center}
+
+/* Calendario mensual neón */
+.cal-head,.cal{display:grid;grid-template-columns:repeat(7,1fr);gap:7px}
+.cal-head span{text-align:center;color:var(--faint);font-size:.72rem;font-weight:700;letter-spacing:.1em;text-transform:uppercase;padding:4px 0 8px}
+.cal-day{
+  min-height:82px;border:1px solid var(--border);border-radius:13px;padding:8px 9px;
+  background:rgba(7,11,18,.55);display:flex;flex-direction:column;gap:2px;
+  transition:transform .16s,box-shadow .16s,border-color .16s;
+}
+.cal-day.empty{border:none;background:transparent}
+.cal-day .d{font-size:.78rem;color:var(--faint);font-weight:600}
+.cal-day .p{font-weight:800;font-size:.98rem;margin-top:auto;letter-spacing:-.02em}
+.cal-day .n{font-size:.72rem;color:var(--muted)}
+.cal-day.traded{cursor:pointer}
+.cal-day.traded:hover{transform:translateY(-3px) scale(1.02)}
+.cal-day.today{outline:2px solid var(--accent2);outline-offset:-2px}
+.cal-day.win{border-color:rgba(0,232,135,.75);color:#baffd9;box-shadow:0 0 16px rgba(0,232,135,.38),inset 0 0 22px rgba(0,232,135,.16)}
+.cal-day.win .p{color:var(--green);text-shadow:0 0 10px rgba(0,232,135,.95)}
+.cal-day.loss{border-color:rgba(255,59,92,.75);color:#ffd3da;box-shadow:0 0 16px rgba(255,59,92,.38),inset 0 0 22px rgba(255,59,92,.16)}
+.cal-day.loss .p{color:var(--red);text-shadow:0 0 10px rgba(255,59,92,.95)}
+.cal-day.flat{border-color:var(--border-strong)}
+
+/* ---------- Móvil ---------- */
+@media(max-width:860px){
+  .layout{grid-template-columns:1fr}
+  .sidebar{
+    height:auto;position:sticky;top:0;padding:14px 14px 10px;gap:12px;
+    border-right:none;border-bottom:1px solid var(--border);
+  }
+  .brand .mark{width:36px;height:36px;border-radius:10px}
+  .nav-label,.side-note{display:none}
+  .tabs{flex-direction:row;overflow-x:auto;padding-bottom:6px;scrollbar-width:none;-webkit-overflow-scrolling:touch}
+  .tabs::-webkit-scrollbar{display:none}
+  .tabs button{width:auto;flex:none;padding:9px 13px;border-radius:999px;border-color:var(--border)}
+  .tabs button:hover{transform:none}
+  main{padding:18px 14px 8px}
+  h2{font-size:1.35rem}
+  .card{padding:17px}
+  .grid.stats{grid-template-columns:repeat(2,1fr);gap:10px}
+  .stat{padding:14px}.stat .value{font-size:1.28rem}
+  .grid.two{grid-template-columns:1fr}
+  .cal-day{min-height:60px;padding:5px;border-radius:10px}
+  .cal-day .p{font-size:.74rem}.cal-day .n{display:none}
+  .cal-head,.cal{gap:4px}
+  .btn{padding:10px 13px}
+}
+@media(max-width:400px){.grid.stats{grid-template-columns:1fr 1fr}.stat .value{font-size:1.12rem}}
+
+/* ---------- IA (BYOK) ---------- */
+.ai-out{
+  margin-top:14px;padding:16px 18px;border:1px solid var(--border-strong);
+  border-radius:var(--radius-sm);background:rgba(124,108,255,.07);
+  white-space:pre-wrap;line-height:1.55;font-size:.95rem;color:var(--text);
+}
+
+/* T-003: registro rápido responsive */
+.quick-grid{display:grid;grid-template-columns:repeat(auto-fit,minmax(160px,1fr));gap:12px;align-items:end}
+.quick-grid label{display:flex;flex-direction:column;gap:6px;font-size:14px}
+.quick-grid input,.quick-grid select{padding:10px;border-radius:8px;font-size:16px;width:100%}
+.quick-grid .btn{min-height:44px}
+@media (max-width:640px){.quick-grid{grid-template-columns:1fr 1fr}.quick-grid .btn{grid-column:1/-1}}
+
+
+/* ---------- T-005 · Cabina de trading personal ---------- */
+:root{
+  --bg:#0B1020; --bg2:#0F172A;
+  --surface:#151D33; --surface2:#10182C; --surface3:#1A2440;
+  --border:rgba(255,255,255,.08); --border-strong:rgba(255,255,255,.18);
+  --text:#F8FAFC; --muted:#C3CEDD; --faint:#94A3B8;
+  --accent:#818CF8; --accent2:#34D399;
+  --green:#34D399; --green-dim:rgba(52,211,153,.13);
+  --red:#FB7185; --red-dim:rgba(251,113,133,.13);
+  --amber:#FBBF24;
+  --radius:18px; --radius-sm:13px;
+}
+body{
+  background:
+    radial-gradient(900px 480px at 88% -10%,rgba(129,140,248,.20),transparent 60%),
+    radial-gradient(760px 420px at -10% 0%,rgba(52,211,153,.12),transparent 55%),
+    radial-gradient(700px 520px at 55% 115%,rgba(251,191,36,.06),transparent 60%),
+    linear-gradient(180deg,var(--bg2),var(--bg) 340px);
+}
+.card,.stat{border-radius:18px}
+.btn,.tabs button{min-height:44px}
+.hero{margin-bottom:6px}
+.hero-head{display:flex;justify-content:space-between;align-items:flex-end;gap:14px;flex-wrap:wrap;margin-top:6px}
+.hero-eyebrow{margin:0;color:var(--accent2);font-size:.72rem;font-weight:800;letter-spacing:.16em;text-transform:uppercase}
+.hero-head h2{font-size:2rem;margin:4px 0 2px}
+.hero-head .muted{margin:0}
+.hero-add{font-size:1rem;padding:13px 20px;border-radius:14px;
+  background:linear-gradient(135deg,#34D399,#10B981);color:#06251A;
+  box-shadow:0 10px 26px rgba(52,211,153,.38),inset 0 1px 0 rgba(255,255,255,.4)}
+.hero-stats{grid-template-columns:repeat(auto-fit,minmax(150px,1fr))}
+.hero-stats .stat .value{font-size:1.9rem}
+.hero-chart{padding-bottom:16px}
+.hero-foot{display:flex;justify-content:space-between;gap:12px;flex-wrap:wrap;color:var(--muted);font-size:.92rem;margin-top:10px}
+.hero-lower{align-items:stretch}
+.heatmap{display:grid;grid-template-rows:repeat(7,13px);grid-auto-flow:column;grid-auto-columns:13px;gap:3px;overflow-x:auto;padding:4px 2px}
+.hm-cell{width:13px;height:13px;border-radius:3.5px;background:rgba(148,163,184,.16)}
+.hm-cell.future{opacity:.25}
+.donut-card{text-align:left}
+.donut-wrap{position:relative;width:148px;height:148px;margin:6px auto}
+.donut{width:148px;height:148px;transform:rotate(-90deg)}
+.donut circle{fill:none;stroke-width:13}
+.donut-bg{stroke:rgba(251,113,133,.35)}
+.donut-val{stroke:#34D399;stroke-linecap:round;transition:stroke-dashoffset .7s ease}
+.donut-center{position:absolute;inset:0;display:flex;flex-direction:column;align-items:center;justify-content:center}
+.donut-center strong{font-size:1.7rem;letter-spacing:-.03em}
+.donut-center span{color:var(--faint);font-size:.8rem}
+.empty-hero{text-align:center;padding:34px 22px}
+.empty-hero .big{font-size:2.4rem;display:block;margin-bottom:8px}
+.empty-hero .row{justify-content:center}
+/* Hoja de registro */
+.sheet-backdrop{position:fixed;inset:0;background:rgba(4,7,16,.66);backdrop-filter:blur(3px);z-index:60}
+.sheet{
+  position:fixed;z-index:61;left:50%;top:50%;transform:translate(-50%,-50%);
+  width:min(640px,calc(100vw - 28px));max-height:92dvh;overflow:auto;margin:0;
+  animation:sheetIn .22s ease both;
+}
+@keyframes sheetIn{from{opacity:0;transform:translate(-50%,-46%)}to{opacity:1;transform:translate(-50%,-50%)}}
+.sheet h2{margin:0}
+.sheet-close{min-width:44px;justify-content:center}
+body.sheet-open{overflow:hidden}
+.chips{display:flex;gap:8px;flex-wrap:wrap;margin:12px 0 4px}
+.chip{
+  min-height:44px;padding:9px 15px;border-radius:999px;cursor:pointer;font:inherit;font-size:.9rem;font-weight:650;
+  background:rgba(129,140,248,.10);color:var(--text);border:1px solid var(--border-strong);
+  transition:transform .18s,background .18s,border-color .18s;
+}
+.chip:hover{transform:translateY(-2px)}
+.chip.on{background:rgba(52,211,153,.18);border-color:var(--green);color:#A7F3D0}
+/* Toast */
+.toast{
+  position:fixed;z-index:80;left:50%;bottom:96px;transform:translateX(-50%);
+  background:#12241C;border:1px solid rgba(52,211,153,.55);color:#D1FAE5;
+  padding:12px 18px;border-radius:999px;font-weight:650;box-shadow:var(--shadow);
+  animation:toastIn .2s ease both;max-width:calc(100vw - 32px);text-align:center;
+}
+@keyframes toastIn{from{opacity:0;transform:translate(-50%,8px)}to{opacity:1;transform:translate(-50%,0)}}
+/* Barra inferior móvil */
+.bottom-nav{display:none}
+@media(max-width:860px){
+  .sidebar{position:static}
+  .tabs{display:none}
+  main{padding-bottom:104px}
+  footer{padding-bottom:110px}
+  .hero-head h2{font-size:1.65rem}
+  .hero-add{display:none}
+  .hero-stats{grid-template-columns:1fr 1fr}
+  .hero-stats .stat .value{font-size:1.35rem}
+  .sheet{
+    left:0;right:0;top:auto;bottom:0;transform:none;width:100%;max-height:92dvh;
+    border-radius:22px 22px 0 0;padding-bottom:calc(20px + env(safe-area-inset-bottom));
+    animation:sheetUp .24s ease both;
+  }
+  @keyframes sheetUp{from{transform:translateY(36px);opacity:.4}to{transform:none;opacity:1}}
+  .bottom-nav{
+    display:grid;grid-template-columns:1fr 1.25fr 1fr 1fr;gap:6px;
+    position:fixed;left:10px;right:10px;bottom:calc(10px + env(safe-area-inset-bottom));z-index:55;
+    background:rgba(17,24,43,.92);backdrop-filter:blur(16px);
+    border:1px solid var(--border-strong);border-radius:20px;padding:8px;
+    box-shadow:0 18px 44px rgba(0,0,0,.55);
+  }
+  .bottom-nav button{
+    min-height:52px;border:0;border-radius:14px;background:transparent;color:var(--muted);
+    font:inherit;font-size:.8rem;font-weight:650;cursor:pointer;
+    display:flex;flex-direction:column;align-items:center;justify-content:center;gap:1px;
+    transition:background .18s,color .18s,transform .18s;
+  }
+  .bottom-nav button span{font-size:1.05rem;line-height:1}
+  .bottom-nav button.active{background:rgba(129,140,248,.20);color:#fff}
+  .bottom-nav .bottom-add{
+    background:linear-gradient(135deg,#34D399,#10B981);color:#06251A;font-size:.86rem;
+    box-shadow:0 8px 22px rgba(52,211,153,.42);
+  }
+  .bottom-nav .bottom-add span{font-size:1.35rem;font-weight:800}
+  .toast{bottom:calc(96px + env(safe-area-inset-bottom))}
+}
+@media (prefers-reduced-motion:reduce){
+  .sheet,.toast,.view{animation:none}
+  .donut-val{transition:none}
+  *{transition:none!important;animation:none!important}
+}
+@media(max-width:860px){.hero-stats .stat:last-child{grid-column:1/-1}}
+.quick-grid{grid-template-columns:1fr 1fr}
+.quick-grid label{min-width:0}
+.quick-grid input,.quick-grid select{min-width:0}
+@media(max-width:480px){.quick-grid{grid-template-columns:1fr}}
+
+/* T-006: filtros, aviso copia, modo cliente, captura */
+.filters{padding:.7rem 1rem;margin-bottom:.6rem}
+.filters label{display:flex;align-items:center;gap:.35rem;font-size:.9rem}
+.backup-warn{background:rgba(251,191,36,.12);border:1px solid rgba(251,191,36,.45);border-radius:12px;padding:.55rem .8rem;font-size:.9rem}
+.client-banner{border:1px solid rgba(129,140,248,.6);background:rgba(129,140,248,.12);display:flex;gap:.8rem;align-items:center;flex-wrap:wrap}
+.shot-thumb{max-width:72px;max-height:48px;border-radius:6px;vertical-align:middle}
+.check{display:flex;align-items:center;gap:.4rem}
+
+</style>
+</head>
+<body>
+<div class="layout">
+<aside class="sidebar">
+  <div class="brand">
+    <span class="mark" aria-hidden="true"><svg viewBox="0 0 24 24" fill="none" stroke="#fff" stroke-width="2" stroke-linecap="round"><path d="M7 4v3M7 15v5M17 3v4M17 14v7"/><rect x="4.5" y="7" width="5" height="8" rx="1" fill="#00e887" stroke="none"/><rect x="14.5" y="7" width="5" height="7" rx="1" fill="#ff3b5c" stroke="none"/></svg></span>
+    <span><span class="brand-name">Journal de Trading</span><br><span class="brand-sub">TU DIARIO · TUS DATOS</span></span>
+  </div>
+  <nav aria-label="Vistas del journal">
+    <div class="nav-label">Panel</div>
+    <div class="tabs" id="tabs">
+      <button data-view="dia" class="active"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><rect x="3" y="5" width="18" height="16" rx="2"/><path d="M3 10h18M8 3v4M16 3v4"/></svg>Día</button>
+      <button data-view="mes"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><rect x="3" y="5" width="18" height="16" rx="2"/><path d="M3 10h18M8 3v4M16 3v4M7 14h3M14 14h3M7 17h3"/></svg>Mes</button>
+      <button data-view="analisis"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M4 20V10M10 20V4M16 20v-7M22 20H2"/></svg>Análisis</button>
+      <button data-view="tendencia"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M3 17l6-6 4 4 8-8"/><path d="M15 7h6v6"/></svg>Tendencia</button>
+      <button data-view="montecarlo"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M4 19c4 0 4-14 8-14s4 14 8 14"/><path d="M4 5c4 0 4 14 8 14s4-14 8-14" opacity=".45"/></svg>Montecarlo</button>
+      <button data-view="riesgo"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M12 3l7 3v5c0 5-3.5 8-7 10-3.5-2-7-5-7-10V6z"/><path d="M9 12l2 2 4-4"/></svg>Riesgo</button>
+      <button data-view="psicologia"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><circle cx="12" cy="12" r="9"/><path d="M8.5 14.5c1 1.2 2.2 1.8 3.5 1.8s2.5-.6 3.5-1.8M9 9.5h.01M15 9.5h.01"/></svg>Psicología</button>
+      <button data-view="semana"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M5 4h14v16H5z"/><path d="M9 8h6M9 12h6M9 16h4"/></svg>Semana</button>
+      <button data-view="ia"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M12 3v3M12 18v3M3 12h3M18 12h3M5.6 5.6l2.1 2.1M16.3 16.3l2.1 2.1M18.4 5.6l-2.1 2.1M7.7 16.3l-2.1 2.1"/><circle cx="12" cy="12" r="3.2"/></svg>IA</button>
+      <button data-view="ajustes"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><circle cx="12" cy="12" r="3"/><path d="M12 2v3M12 19v3M2 12h3M19 12h3M4.9 4.9l2.1 2.1M17 17l2.1 2.1M19.1 4.9L17 7M7 17l-2.1 2.1"/></svg>Ajustes</button>
+    </div>
+  </nav>
+  <div class="side-note"><strong>Privado por diseño</strong>Sin cuentas ni servidor: tus operaciones viven solo en este navegador.</div>
+</aside>
+
+<main>
+  <div class="card filters" id="filters" aria-label="Filtros">
+    <div class="row wrap">
+      <strong>Filtros</strong>
+      <label>Estrategia <select id="fStrategy"><option value="">Todas</option></select></label>
+      <label>Par <select id="fSymbol"><option value="">Todos</option></select></label>
+      <label>Sesión <select id="fSession"><option value="">Todas</option></select></label>
+      <label>Desde <input type="date" id="fFrom"></label>
+      <label>Hasta <input type="date" id="fTo"></label>
+      <button class="btn" type="button" id="btnClearFilters">Quitar filtros</button>
+      <span class="muted" id="filterInfo" role="status"></span>
+    </div>
+  </div>
+  <p class="backup-warn" role="note">⚠️ Tus datos viven <strong>solo en este navegador</strong>: sin copia de seguridad se pierden si borras los datos del navegador. Exporta tu copia JSON de vez en cuando.</p>
+  <div class="card client-banner hidden" id="clientBanner">
+    <strong>🎓 Modo cliente:</strong> estás viendo datos de <strong>ejemplo</strong>, separados de tus datos reales. Nada de esto se guarda ni se exporta.
+    <button class="btn primary" type="button" id="btnExitClient">Salir del modo cliente</button>
+  </div>
+  <section class="hero" id="hero" aria-label="Resumen de tu cabina">
+    <div class="hero-head">
+      <div>
+        <p class="hero-eyebrow">Cabina de trading personal</p>
+        <h2 id="heroTitle">Cómo vas</h2>
+        <p class="muted" id="heroPeriod">Sin operaciones todavía</p>
+      </div>
+      <button class="btn primary hero-add" id="btnOpenQuick" type="button">+ Operación</button>
+    </div>
+    <div class="grid stats hero-stats" id="heroStats"></div>
+    <div class="card hero-chart">
+      <div class="row wrap between"><h3>Curva de capital</h3><span class="muted" id="heroChartInfo"></span></div>
+      <canvas id="heroChart" height="230" role="img" aria-label="Curva de capital operación a operación"></canvas>
+      <div class="hero-foot">
+        <span id="heroStreak"></span>
+        <span id="heroLast"></span>
+      </div>
+    </div>
+    <div class="grid two hero-lower">
+      <div class="card">
+        <h3>Constancia</h3>
+        <div class="heatmap" id="heatmap" role="img" aria-label="Mapa de constancia por día"></div>
+        <p class="muted" id="heatmapInfo"></p>
+      </div>
+      <div class="card donut-card">
+        <h3>Winrate</h3>
+        <div class="donut-wrap">
+          <svg class="donut" viewBox="0 0 120 120" role="img" aria-label="Donut de winrate">
+            <circle class="donut-bg" cx="60" cy="60" r="50"></circle>
+            <circle class="donut-val" id="donutVal" cx="60" cy="60" r="50"></circle>
+          </svg>
+          <div class="donut-center"><strong id="donutPct">—</strong><span id="donutN"></span></div>
+        </div>
+        <p class="muted" id="donutInfo"></p>
+      </div>
+    </div>
+    <div class="card empty-hero hidden" id="emptyHero">
+      <span class="big" aria-hidden="true">🛫</span>
+      <h3>Tu cabina está lista</h3>
+      <p class="muted">Registra tu primera operación en menos de un minuto o importa el CSV de tu bróker. Tus datos viven solo en este navegador.</p>
+      <div class="row wrap">
+        <button class="btn primary" type="button" data-open-quick>+ Registrar operación</button>
+        <button class="btn" type="button" id="btnSampleHero">Ver con datos de ejemplo</button>
+      </div>
+    </div>
+  </section>
+  <div class="sheet-backdrop hidden" id="sheetBackdrop"></div>
+  <section class="card sheet hidden" id="quick" role="dialog" aria-modal="true" aria-labelledby="quickTitle">
+    <div class="row wrap between">
+      <h2 id="quickTitle">Registrar operación</h2>
+      <button class="btn sheet-close" id="btnCloseQuick" type="button" aria-label="Cerrar registro">✕</button>
+    </div>
+    <p class="muted">Menos de 1 minuto: solo son obligatorios instrumento y beneficio.</p>
+    <div class="chips" aria-label="Instrumentos frecuentes">
+      <button type="button" class="chip" data-symbol="EURUSD">EURUSD</button>
+      <button type="button" class="chip" data-symbol="GBPUSD">GBPUSD</button>
+      <button type="button" class="chip" data-symbol="XAUUSD">XAUUSD</button>
+      <button type="button" class="chip" data-symbol="US500">US500</button>
+      <button type="button" class="chip" data-direction="COMPRA">Compra</button>
+      <button type="button" class="chip" data-direction="VENTA">Venta</button>
+    </div>
+    <form id="quickForm" class="quick-grid">
+      <label>Fecha y hora <input type="datetime-local" id="qDate"></label>
+      <label>Instrumento <input type="text" id="qSymbol" list="symbols" placeholder="EURUSD" required>
+        <datalist id="symbols"><option value="EURUSD"><option value="GBPUSD"><option value="XAUUSD"><option value="US500"><option value="BTCUSD"></datalist></label>
+      <label>Dirección <select id="qDirection"><option>COMPRA</option><option>VENTA</option></select></label>
+      <label>Beneficio / P&L <input type="number" id="qProfit" step="any" placeholder="25.50 o -12" required></label>
+      <label>Volumen (opcional) <input type="number" id="qVolume" step="any" placeholder="0.10"></label>
+      <label>Estrategia (opcional) <input type="text" id="qStrategy" placeholder="VWAP"></label>
+      <label>Resultado en R (opcional) <input type="number" id="qR" step="any" placeholder="2 o -1"></label>
+      <label class="check"><input type="checkbox" id="qEntrable"> ⭐ ENTRABLE (setup válido)</label>
+      <label>Captura del gráfico (opcional, solo en tu navegador) <input type="file" id="qShot" accept="image/*"></label>
+      <button class="btn primary" type="submit">Guardar operación</button>
+    </form>
+    <p id="quickMsg" class="msg" role="status"></p>
+  </section>
+
+  <section class="importer card" id="importer">
+    <h2>Subir archivo del día</h2>
+    <p class="muted"><strong>Registro VWAP:</strong> elige tu <code>registro_operaciones_vwap_spot.csv</code> y se importa sin teclear. Columnas reconocidas: fecha, par/instrumento, dirección, entrada, salida, volumen, estrategia, beneficio/resultado, R (o riesgo en € para calcularla), ⭐ entrable e id/ticket para deduplicar. Todo queda en tu navegador; nada se sube a ningún repo.</p>
+    <p class="muted">Arrastra aquí tu CSV o elígelo: exportado de tu bróker (MT4/MT5, cTrader, TradingView…). Si tienes Excel (.xlsx), expórtalo primero a CSV. Tus datos se guardan solo en este navegador.</p>
+    <div class="row wrap">
+      <label class="btn primary">Elegir archivo CSV<input type="file" id="fileInput" accept=".csv,.txt" hidden></label>
+      <button class="btn" id="btnSample">Cargar datos de ejemplo</button>
+      <button class="btn" id="btnExport">Exportar copia (JSON)</button>
+      <button class="btn" id="btnExportCsv">Exportar operaciones (CSV)</button>
+      <label class="btn">Importar copia<input type="file" id="importJson" accept=".json" hidden></label>
+      <button class="btn danger" id="btnWipe">Borrar mis datos</button>
+      <button class="btn" id="btnClientMode">🎓 Modo cliente (ejemplo)</button>
+    </div>
+    <div id="mapping" class="mapping hidden"></div>
+    <div id="preview" class="preview hidden"></div>
+    <p id="importMsg" class="msg"></p>
+  </section>
+
+  <section id="view-dia" class="view">
+    <div class="row wrap between">
+      <h2>Día</h2>
+      <input type="date" id="dayPicker">
+    </div>
+    <div class="grid stats" id="dayStats"></div>
+    <div class="card"><h3>Operaciones del día</h3><div class="tablewrap"><table id="dayTable"></table></div></div>
+  </section>
+
+  <section id="view-analisis" class="view hidden">
+    <h2>Análisis</h2>
+    <p class="muted" id="sampleInfo"></p>
+    <div class="grid stats" id="allStats"></div>
+    <div class="grid stats" id="rStats"></div>
+    <div class="card"><h3>⭐ ENTRABLE contra resto (euros y R, n visible)</h3><div class="tablewrap"><table id="byEntrable"></table></div>
+    <p class="muted" id="rInfo"></p></div>
+    <div class="card"><h3>Curva de capital</h3><canvas id="equityChart" height="220"></canvas></div>
+    <div class="grid two">
+      <div class="card"><h3>Por instrumento</h3><div class="tablewrap"><table id="bySymbol"></table></div></div>
+      <div class="card"><h3>Por sesión (hora local)</h3><div class="tablewrap"><table id="bySession"></table></div></div>
+      <div class="card"><h3>Por hora</h3><canvas id="hourChart" height="200"></canvas><div class="tablewrap"><table id="byHour"></table></div></div>
+      <div class="card"><h3>Por día de la semana</h3><canvas id="dowChart" height="200"></canvas></div>
+      <div class="card"><h3>Errores más caros</h3><div class="tablewrap"><table id="byTag"></table></div></div>
+    </div>
+  </section>
+
+  <section id="view-riesgo" class="view hidden">
+    <h2>Riesgo y dinero</h2>
+    <div class="grid stats" id="riskStats"></div>
+    <div class="card">
+      <h3>Calculadora de tamaño de posición</h3>
+      <div class="row wrap">
+        <label>Capital <input type="number" id="calcCapital" step="any"></label>
+        <label>Riesgo % <input type="number" id="calcRisk" step="any"></label>
+        <label>Distancia al stop (pips/puntos) <input type="number" id="calcStop" step="any"></label>
+        <label>Valor por pip y lote <input type="number" id="calcPip" step="any" value="10"></label>
+        <button class="btn primary" id="btnCalc">Calcular</button>
+      </div>
+      <p id="calcOut" class="msg"></p>
+    </div>
+  </section>
+
+  <section id="view-psicologia" class="view hidden">
+    <h2>Psicología del día</h2>
+    <div class="card">
+      <div class="row wrap between"><label>Fecha <input type="date" id="psyDate"></label></div>
+      <label>Estado antes de operar
+        <select id="psyMood">
+          <option value="">—</option><option>Tranquilo</option><option>Concentrado</option>
+          <option>Cansado</option><option>Estresado</option><option>Eufórico</option><option>Con prisa</option>
+        </select>
+      </label>
+      <label>¿Seguiste tu plan?
+        <select id="psyPlan"><option value="">—</option><option value="si">Sí</option><option value="parcial">Parcialmente</option><option value="no">No</option></select>
+      </label>
+      <fieldset><legend>Errores de hoy (etiquetas)</legend><div class="row wrap" id="psyTags"></div></fieldset>
+      <label>Nota del día<textarea id="psyNote" rows="4" placeholder="Qué pasó, qué aprendiste, qué harás mañana…"></textarea></label>
+      <button class="btn primary" id="btnPsySave">Guardar psicología</button>
+      <p id="psyMsg" class="msg"></p>
+    </div>
+    <div class="card"><h3>Historial</h3><div class="tablewrap"><table id="psyTable"></table></div></div>
+  </section>
+
+
+  <section id="view-mes" class="view hidden">
+    <div class="row wrap between">
+      <h2>Calendario mensual</h2>
+      <div class="row">
+        <button class="btn" id="calPrev">←</button>
+        <strong id="calTitle"></strong>
+        <button class="btn" id="calNext">→</button>
+      </div>
+    </div>
+    <div class="grid stats" id="calStats"></div>
+    <div class="card">
+      <div class="cal-head"><span>Lun</span><span>Mar</span><span>Mié</span><span>Jue</span><span>Vie</span><span>Sáb</span><span>Dom</span></div>
+      <div class="cal" id="calGrid"></div>
+      <p class="muted">Verde neón: día en positivo. Rojo neón: día en negativo. Cuanto más brilla, mayor el P&amp;L. Toca un día para verlo en detalle.</p>
+    </div>
+  </section>
+
+  <section id="view-tendencia" class="view hidden">
+    <h2>Tendencia de capital</h2>
+    <div class="grid stats" id="trendStats"></div>
+    <div class="card">
+      <canvas id="trendChart" height="280"></canvas>
+      <p class="muted"><strong>Real:</strong> tu curva de capital operación a operación.
+      <strong>Dónde iba:</strong> proyección recta con tu esperanza media por operación.
+      <strong>Sin errores:</strong> la misma curva excluyendo las operaciones de los días en los que
+      marcaste etiquetas de error en Psicología (FOMO, revancha, mover stop…); en esas operaciones
+      la línea queda plana. Es el precio aproximado de tus errores, no una promesa:
+      sin esos días también cambiaría tu operativa.</p>
+    </div>
+  </section>
+
+  <section id="view-montecarlo" class="view hidden">
+    <h2>Montecarlo de tus estrategias</h2>
+    <div class="card">
+      <div class="row wrap">
+        <label>Estrategia / instrumento
+          <select id="mcStrategy"><option value="">Todas las operaciones</option></select>
+        </label>
+        <label>Simulaciones
+          <select id="mcSims"><option>500</option><option selected>2000</option><option>5000</option></select>
+        </label>
+        <button class="btn primary" id="btnMontecarlo">Simular</button>
+      </div>
+      <p class="muted">Cada simulación sortea tus operaciones con reemplazo (pueden repetirse) en otro orden
+      y reconstruye la curva de capital. Así ves qué rango de capital final y de drawdown es probable
+      si tu ventaja se mantiene. No predice el futuro: mide tu riesgo con tu propio historial.</p>
+      <p id="mcWarn" class="msg"></p>
+    </div>
+    <div class="grid stats" id="mcStats"></div>
+    <div class="card"><h3>Abanico de curvas (percentiles 5-95)</h3><canvas id="mcChart" height="280"></canvas></div>
+  </section>
+
+  <section id="view-semana" class="view hidden">
+    <h2>Revisión semanal automática</h2>
+    <div class="card" id="weekReview"></div>
+  </section>
+
+  <section id="view-ia" class="view hidden">
+    <h2>IA con tu propia clave</h2>
+    <div class="card">
+      <p class="muted">Este apartado es opcional y funciona con <strong>tu propia clave de API</strong>
+      (OpenAI, Claude, Gemini, Grok, DeepSeek, Mistral, Groq, OpenRouter, Together, Perplexity, Cohere, un modelo local con Ollama o LM Studio, o cualquier pasarela compatible con OpenAI). La clave se guarda
+      <strong>solo en este navegador</strong> y solo se envía al proveedor que elijas, en el
+      análisis que tú lances. No hay servidor intermedio y nadie más la ve.
+      El coste de cada análisis corre de tu cuenta con ese proveedor.</p>
+      <p class="muted">A la IA se le manda un <strong>resumen compacto de agregados</strong>
+      (P&amp;L, winrate, errores, psicología…), no tu historial operación a operación.
+      Sin clave no se envía nada a ningún sitio (salvo modelos locales, que no la necesitan) y el resto del journal funciona igual.</p>
+      <div class="row wrap">
+        <label>Proveedor
+          <select id="aiProvider"></select>
+        </label>
+        <label id="aiBaseWrap">URL base (editable)
+          <input type="url" id="aiBaseUrl" placeholder="URL base del proveedor" autocomplete="off">
+        </label>
+        <label>Modelo
+          <input type="text" id="aiModel" list="aiModels" placeholder="nombre del modelo" autocomplete="off">
+          <datalist id="aiModels"></datalist>
+        </label>
+      </div>
+      <label>Tu clave de API
+        <input type="password" id="aiKey" placeholder="Pega aquí tu clave (solo se guarda en este navegador)" autocomplete="off">
+      </label>
+      <p class="muted" id="aiHelp"></p>
+      <div class="row wrap">
+        <button class="btn primary" id="btnAiSave">Guardar clave en este navegador</button>
+        <button class="btn danger" id="btnAiWipe">Borrar clave</button>
+      </div>
+      <p id="aiCfgMsg" class="msg"></p>
+      <p class="muted">Nota honesta: algunos proveedores pueden bloquear llamadas directas desde el
+      navegador (CORS). Si te pasa con uno, prueba otro de la lista o una pasarela como OpenRouter,
+      que suele permitirlo. Con Ollama/LM Studio en local, si el navegador lo bloquea, activa CORS
+      en tu servidor local (en Ollama: OLLAMA_ORIGINS=*).</p>
+    </div>
+    <div class="card">
+      <h3>Qué quieres que analice</h3>
+      <div class="row wrap">
+        <button class="btn" data-ai-task="operativa">Analizar mi operativa</button>
+        <button class="btn" data-ai-task="semana">Revisar mi semana</button>
+        <button class="btn" data-ai-task="patrones">Detectar patrones de errores</button>
+      </div>
+      <label>O pregunta libre sobre tus datos
+        <textarea id="aiQuestion" rows="3" placeholder="P. ej.: ¿qué día de la semana me va peor y por qué puede ser?"></textarea>
+      </label>
+      <button class="btn primary" id="btnAiAsk">Preguntar a la IA</button>
+      <p id="aiMsg" class="msg"></p>
+      <div id="aiOut" class="ai-out hidden"></div>
+    </div>
+  </section>
+
+  <section id="view-ajustes" class="view hidden">
+    <h2>Ajustes</h2>
+    <div class="card">
+      <label>Capital inicial <input type="number" id="setCapital" step="any"></label>
+      <label>Riesgo objetivo por operación (%) <input type="number" id="setRisk" step="any"></label>
+      <label>Moneda
+        <select id="setCurrency"><option>€</option><option>$</option><option>£</option></select>
+      </label>
+      <button class="btn primary" id="btnSettings">Guardar ajustes</button>
+      <p id="setMsg" class="msg"></p>
+      <h3>Copia de seguridad</h3>
+      <p class="muted">Exporta una copia completa (operaciones, psicología y ajustes) e impórtala para restaurar verificada. Sin copia, tus datos se pierden si borras los datos del navegador.</p>
+      <div class="row wrap">
+        <button class="btn primary" type="button" id="btnBackup">Exportar copia completa (JSON)</button>
+        <label class="btn">Restaurar copia<input type="file" id="restoreJson" accept=".json" hidden></label>
+      </div>
+      <p id="backupMsg" class="msg" role="status"></p>
+    </div>
+  </section>
+</main>
+
+</div>
+<footer>Journal de Trading · Tus datos viven solo en tu navegador · Sin cuentas, sin servidor, sin rastreo.</footer>
+
+<nav class="bottom-nav" aria-label="Navegación principal">
+  <button type="button" data-view="dia" class="active"><span aria-hidden="true">◎</span>Hoy</button>
+  <button type="button" data-open-quick class="bottom-add"><span aria-hidden="true">+</span>Operación</button>
+  <button type="button" data-view="analisis"><span aria-hidden="true">▥</span>Análisis</button>
+  <button type="button" data-view="mes"><span aria-hidden="true">▦</span>Historial</button>
+</nav>
+<div class="toast hidden" id="toast" role="status"></div>
+<script>
+// Persistencia local: todo vive en el navegador del usuario.
+const Store = {
+  KEY: 'journalTradingV1',
+  load() {
+    try {
+      const raw = localStorage.getItem(this.KEY);
+      if (raw) return JSON.parse(raw);
+    } catch (e) { /* datos corruptos: empezar de cero */ }
+    return { trades: [], psychology: {}, settings: { capital: 1000, riskPct: 1, currency: '€' } };
+  },
+  // La demo (?demo=1) vive solo en pantalla: nunca se guarda ni se exporta.
+  withoutDemo(state) {
+    return { ...state, trades: (state.trades || []).filter(t => !/^(demo|sample)-/.test(String(t.id))) };
+  },
+  // Modo cliente (T-008): con blocked=true NINGUNA acción toca el
+  // almacenamiento real; segunda barrera además de los avisos en la UI.
+  blocked: false,
+  save(state) {
+    if (this.blocked) return false;
+    localStorage.setItem(this.KEY, JSON.stringify(this.withoutDemo(state)));
+    return true;
+  },
+  wipe() { if (!this.blocked) localStorage.removeItem(this.KEY); }
+};
+if (typeof module !== 'undefined') module.exports = Store;
+
+</script>
+<script>
+// Importador CSV flexible para archivos de bróker.
+const Importer = {
+  // Alias de columnas habituales (MT4/MT5, cTrader, TradingView, genéricos ES/EN)
+  ALIASES: {
+    date: ['date','fecha','time','hora','open time','opening time','fecha apertura','entry time','datetime','close time','closing time'],
+    symbol: ['symbol','instrument','instrumento','activo','pair','par','market','ticker'],
+    direction: ['direction','dirección','direccion','type','tipo','side','lado','buy/sell','long/short'],
+    entry: ['entry','entrada','open price','precio apertura','entry price','price in','open'],
+    exit: ['exit','salida','close price','precio cierre','exit price','price out','close'],
+    volume: ['volume','volumen','lots','lotes','size','tamaño','quantity','cantidad','units'],
+    strategy: ['strategy','estrategia','setup','sistema','method','método'],
+    profit: ['profit','beneficio','p&l','pnl','gain','resultado','net profit','profit/loss','ganancia','resultado €','resultado eur','beneficio €'],
+    id: ['id','ticket','operación','operacion','nº operación','numero','número','ref','referencia'],
+    r: ['r','r multiple','r-multiple','resultado r','múltiplo r','multiplo r','r resultado'],
+    risk: ['riesgo','risk','riesgo €','riesgo eur','pérdida máxima','perdida maxima','stop €','riesgo inicial'],
+    entrable: ['entrable','⭐','estrella','calidad','setup válido','setup valido','válida','valida']
+  },
+  parseCSV(text) {
+    const lines = text.replace(/^\uFEFF/, '').split(/\r?\n/).filter(l => l.trim());
+    if (!lines.length) return { headers: [], rows: [] };
+    const delim = [';', '\t', ','].sort((a, b) =>
+      lines[0].split(b).length - lines[0].split(a).length)[0];
+    const split = line => {
+      const out = []; let cur = '', q = false;
+      for (const ch of line) {
+        if (ch === '"') q = !q;
+        else if (ch === delim && !q) { out.push(cur.trim()); cur = ''; }
+        else cur += ch;
+      }
+      out.push(cur.trim()); return out;
+    };
+    const headers = split(lines[0]);
+    const rows = lines.slice(1).map(split).filter(r => r.length > 1);
+    return { headers, rows };
+  },
+  detect(headers) {
+    const norm = h => h.toLowerCase().trim();
+    const map = {};
+    for (const [field, aliases] of Object.entries(this.ALIASES)) {
+      const idx = headers.findIndex(h => aliases.includes(norm(h)));
+      if (idx >= 0) map[field] = idx;
+    }
+    return map;
+  },
+  num(v) {
+    if (v == null) return NaN;
+    let s = String(v).replace(/[€$£\s]/g, '');
+    if (s.includes(',') && s.includes('.')) s = s.replace(/\./g, '').replace(',', '.');
+    else if (s.includes(',')) s = s.replace(',', '.');
+    return parseFloat(s);
+  },
+  date(v) {
+    if (!v) return null;
+    let s = String(v).trim();
+    // ISO (con milisegundos/Z si vienen) se parsea tal cual: nunca tocar los '.'
+    // (antes '2026-12-14T09:15:00.000Z' se corrompía a 2014-12-26, T-008).
+    if (/^\d{4}-\d{2}-\d{2}/.test(s)) {
+      const d = new Date(s.replace(' ', 'T'));
+      return isNaN(d) ? null : d;
+    }
+    // Fecha europea con puntos dd.mm.yyyy: solo ahí '.' es separador.
+    if (/^\d{1,2}\.\d{1,2}\.\d{2,4}/.test(s)) s = s.replace(/\./g, '-');
+    let d = new Date(s.replace(' ', 'T'));
+    if (!isNaN(d)) return d;
+    const m = s.match(/(\d{1,2})[-/](\d{1,2})[-/](\d{2,4})(?:[ T](\d{1,2}):(\d{2}))?/);
+    if (m) {
+      const y = m[3].length === 2 ? 2000 + +m[3] : +m[3];
+      d = new Date(y, +m[2] - 1, +m[1], +(m[4] || 0), +(m[5] || 0));
+      if (!isNaN(d)) return d;
+    }
+    return null;
+  },
+  toTrades(headers, rows, map) {
+    const trades = [], errors = [], rejected = [];
+    rows.forEach((r, i) => {
+      const d = this.date(r[map.date]);
+      const profit = this.num(r[map.profit]);
+      if (!d || isNaN(profit)) {
+        errors.push(i + 2);
+        rejected.push({ row: i + 2, reason: !d ? 'fecha no válida' : 'beneficio no válido' });
+        return;
+      }
+      const dirRaw = String(r[map.direction] ?? '').toLowerCase();
+      const symbol = String(r[map.symbol] ?? '—').toUpperCase();
+      const entry = this.num(r[map.entry]);
+      // id estable: columna id si existe; si no, huella fecha+par+entrada+beneficio
+      // (reimportar el mismo registro VWAP deduplica igual).
+      const rawId = map.id != null ? String(r[map.id] ?? '').trim() : '';
+      const id = rawId ? 'imp-' + rawId
+        : 'imp-' + [d.toISOString(), symbol, isNaN(entry) ? '' : entry, profit].join('|');
+      let rMult = map.r != null ? this.num(r[map.r]) : NaN;
+      const risk = map.risk != null ? this.num(r[map.risk]) : NaN;
+      if (isNaN(rMult) && isFinite(risk) && risk > 0) rMult = profit / risk;
+      const entRaw = map.entrable != null ? String(r[map.entrable] ?? '').trim().toLowerCase() : '';
+      trades.push({
+        id, date: d.toISOString(), symbol,
+        direction: /sell|short|venta|corta/.test(dirRaw) ? 'VENTA' : 'COMPRA',
+        entry, exit: this.num(r[map.exit]),
+        volume: this.num(r[map.volume]), profit,
+        strategy: map.strategy != null ? String(r[map.strategy] ?? '').trim() : '',
+        r: isFinite(rMult) ? rMult : null,
+        // Solo ⭐/★ o valor exacto: «sin sesgo» o «extra» NO son entrable (T-008).
+        entrable: entRaw.includes('⭐') || entRaw.includes('★') ||
+          /^(sí|si|true|1|entrable|x|yes)$/.test(entRaw)
+      });
+    });
+    return { trades, errors, rejected };
+  }  ,
+  // Dedupe contra lo ya guardado Y dentro del propio lote (T-008):
+  // la primera aparición entra; las repetidas cuentan como duplicadas.
+  dedupe(trades, existingIds) {
+    const seen = new Set(existingIds || []);
+    const fresh = [];
+    let duplicates = 0;
+    for (const t of trades) {
+      if (seen.has(t.id)) duplicates++;
+      else { seen.add(t.id); fresh.push(t); }
+    }
+    return { fresh, duplicates };
+  },
+  // Exporta las operaciones a CSV compatible con el propio importador
+  toCSV(trades) {
+    const esc = v => { const s = String(v ?? ''); return /[",;\n]/.test(s) ? '"' + s.replace(/"/g, '""') + '"' : s; };
+    const head = 'Fecha,Instrumento,Dirección,Entrada,Salida,Volumen,Estrategia,Beneficio,R,Entrable';
+    const lines = [...trades].sort((a, b) => new Date(a.date) - new Date(b.date)).map(t =>
+      [t.date.slice(0, 16).replace('T', ' '), t.symbol, t.direction,
+       isNaN(t.entry) ? '' : t.entry, isNaN(t.exit) ? '' : t.exit,
+       isNaN(t.volume) ? '' : t.volume, t.strategy || '', t.profit, isFinite(t.r) ? t.r : '', t.entrable ? '⭐' : ''].map(esc).join(','));
+    return [head, ...lines].join('\n') + '\n';
+  },
+  // Valida una copia JSON importada: devuelve estado limpio o null si no vale
+  validateState(data) {
+    if (!data || !Array.isArray(data.trades)) return null;
+    const trades = [];
+    for (const t of data.trades) {
+      const d = this.date(t && t.date);
+      const profit = this.num(t && t.profit);
+      if (!d || isNaN(profit)) return null;
+      // Fecha ISO de la propia app se conserva idéntica (ida/vuelta exacta, T-008)
+      const iso = (typeof t.date === 'string' && /^\d{4}-\d{2}-\d{2}T\d{2}:\d{2}/.test(t.date))
+        ? t.date : d.toISOString();
+      trades.push({ id: String(t.id || d.getTime()), date: iso,
+        symbol: String(t.symbol || '—').toUpperCase(),
+        direction: t.direction === 'VENTA' ? 'VENTA' : 'COMPRA',
+        entry: this.num(t.entry), exit: this.num(t.exit), volume: this.num(t.volume),
+        strategy: String(t.strategy || ''), profit,
+        r: isFinite(this.num(t.r)) ? this.num(t.r) : null,
+        entrable: !!t.entrable,
+        shot: (typeof t.shot === 'string' && t.shot.startsWith('data:image/')) ? t.shot : undefined });
+    }
+    const settings = (data.settings && typeof data.settings === 'object') ? data.settings : {};
+    return { trades,
+      psychology: (data.psychology && typeof data.psychology === 'object') ? data.psychology : {},
+      settings: { capital: this.num(settings.capital) || 1000,
+                  riskPct: this.num(settings.riskPct) || 1,
+                  currency: String(settings.currency || '€') } };
+  }
+};
+if (typeof module !== 'undefined') module.exports = Importer;
+
+</script>
+<script>
+// Cálculos del journal. Sin dependencias, testeable en Node.
+const Stats = {
+  summary(trades) {
+    const n = trades.length;
+    const wins = trades.filter(t => t.profit > 0);
+    const losses = trades.filter(t => t.profit < 0);
+    const pnl = trades.reduce((s, t) => s + t.profit, 0);
+    const grossWin = wins.reduce((s, t) => s + t.profit, 0);
+    const grossLoss = Math.abs(losses.reduce((s, t) => s + t.profit, 0));
+    const avgWin = wins.length ? grossWin / wins.length : 0;
+    const avgLoss = losses.length ? grossLoss / losses.length : 0;
+    let streak = 0, bestStreak = 0, worstStreak = 0, cur = 0;
+    [...trades].sort((a, b) => new Date(a.date) - new Date(b.date)).forEach(t => {
+      cur = t.profit > 0 ? (cur > 0 ? cur + 1 : 1) : t.profit < 0 ? (cur < 0 ? cur - 1 : -1) : cur;
+      bestStreak = Math.max(bestStreak, cur); worstStreak = Math.min(worstStreak, cur);
+    });
+    streak = cur;
+    return {
+      n, wins: wins.length, losses: losses.length, pnl,
+      winrate: n ? wins.length / n * 100 : 0,
+      profitFactor: grossLoss ? grossWin / grossLoss : (grossWin ? Infinity : 0),
+      avgWin, avgLoss,
+      rMultiple: avgLoss ? avgWin / avgLoss : 0,
+      expectancy: n ? pnl / n : 0,
+      best: n ? Math.max(...trades.map(t => t.profit)) : 0,
+      worst: n ? Math.min(...trades.map(t => t.profit)) : 0,
+      streak, bestStreak, worstStreak
+    };
+  },
+  equity(trades, capital) {
+    let bal = capital; const pts = [{ date: null, bal }];
+    [...trades].sort((a, b) => new Date(a.date) - new Date(b.date))
+      .forEach(t => { bal += t.profit; pts.push({ date: t.date, bal }); });
+    return pts;
+  },
+  drawdown(trades, capital) {
+    if (!(capital > 0)) return null; // T-004: capital 0/negativo no es un 0 % válido
+    let peak = capital, bal = capital, maxDD = 0;
+    [...trades].sort((a, b) => new Date(a.date) - new Date(b.date)).forEach(t => {
+      bal += t.profit; peak = Math.max(peak, bal);
+      if (peak > 0) maxDD = Math.max(maxDD, (peak - bal) / peak * 100);
+    });
+    return maxDD;
+  },
+  groupBy(trades, keyFn) {
+    const g = {};
+    trades.forEach(t => {
+      const k = keyFn(t);
+      g[k] = g[k] || { key: k, n: 0, pnl: 0, wins: 0 };
+      g[k].n++; g[k].pnl += t.profit; if (t.profit > 0) g[k].wins++;
+    });
+    return Object.values(g).sort((a, b) => b.pnl - a.pnl);
+  },
+  // Sesión por hora local del navegador (referencia orientativa para el usuario)
+  sessionOf(dateIso) {
+    const h = new Date(dateIso).getHours();
+    if (h >= 0 && h < 8) return 'Asia (00–08h)';
+    if (h >= 8 && h < 13) return 'Londres (08–13h)';
+    if (h >= 13 && h < 22) return 'Nueva York (13–22h)';
+    return 'Fuera de sesión (22–24h)';
+  },
+  // Desglose completo por grupo: n, P&L, winrate, esperanza y profit factor
+  groupStats(trades, keyFn) {
+    const g = {};
+    trades.forEach(t => { const k = keyFn(t); (g[k] = g[k] || []).push(t); });
+    return Object.entries(g).map(([key, list]) => {
+      const s = this.summary(list);
+      return { key, n: s.n, pnl: s.pnl, winrate: s.winrate,
+               expectancy: s.expectancy, profitFactor: s.profitFactor };
+    }).sort((a, b) => b.pnl - a.pnl);
+  },
+  period(trades) {
+    if (!trades.length) return { n: 0, from: null, to: null };
+    const dates = trades.map(t => t.date).sort();
+    return { n: trades.length, from: dates[0].slice(0, 10), to: dates[dates.length - 1].slice(0, 10) };
+  },
+  dailyPnl(trades) {
+    const m = {};
+    trades.forEach(t => {
+      const d = t.date.slice(0, 10);
+      m[d] = m[d] || { date: d, pnl: 0, n: 0 };
+      m[d].pnl += t.profit; m[d].n++;
+    });
+    return m;
+  },
+  // Tendencia: curva real, proyección con la esperanza por operación (dónde iba)
+  // y curva sin errores (excluye operaciones de días con etiquetas de error en
+  // Psicología; el eje x es el número de operación, la línea queda plana en las excluidas).
+  trend(trades, capital, errorDays) {
+    const sorted = [...trades].sort((a, b) => new Date(a.date) - new Date(b.date));
+    const exp = sorted.length ? sorted.reduce((a, t) => a + t.profit, 0) / sorted.length : 0;
+    const err = new Set(errorDays || []);
+    let bal = capital, clean = capital, exclN = 0, exclPnl = 0;
+    const real = [capital], proj = [capital], cleanCurve = [capital];
+    sorted.forEach((t, i) => {
+      bal += t.profit; real.push(bal);
+      proj.push(capital + exp * (i + 1));
+      if (err.has(t.date.slice(0, 10))) { exclN++; exclPnl += t.profit; }
+      else clean += t.profit;
+      cleanCurve.push(clean);
+    });
+    return { real, proj, clean: cleanCurve, expectancy: exp,
+      finalReal: bal, finalProj: proj[proj.length - 1], finalClean: clean,
+      excluded: exclN, excludedPnl: exclPnl, n: sorted.length };
+  },
+  // T-006: métricas en R. Sin R definido, la operación se excluye y se declara.
+  rStats(trades) {
+    const withR = trades.filter(t => t.r != null && isFinite(t.r));
+    const seg = list => {
+      const lr = list.filter(t => t.r != null && isFinite(t.r));
+      const sum = this.summary(list);
+      const totalR = lr.reduce((a, t) => a + t.r, 0);
+      const gW = lr.filter(t => t.r > 0).reduce((a, t) => a + t.r, 0);
+      const gL = Math.abs(lr.filter(t => t.r < 0).reduce((a, t) => a + t.r, 0));
+      let peak = 0, bal = 0, ddR = 0;
+      [...lr].sort((a, b) => new Date(a.date) - new Date(b.date)).forEach(t => {
+        bal += t.r; peak = Math.max(peak, bal); ddR = Math.max(ddR, peak - bal);
+      });
+      return { n: list.length, nR: lr.length, sinR: list.length - lr.length,
+        pnl: sum.pnl, winrate: sum.winrate, totalR,
+        expectancyR: lr.length ? totalR / lr.length : 0,
+        profitFactorR: gL ? gW / gL : (gW ? Infinity : 0), drawdownR: ddR };
+    };
+    return { ...seg(trades),
+      entrable: seg(trades.filter(t => t.entrable)),
+      resto: seg(trades.filter(t => !t.entrable)) };
+  },
+  // T-006: filtros combinables estrategia/par/sesión/fecha
+  filterTrades(trades, f) {
+    f = f || {};
+    return trades.filter(t =>
+      (!f.strategy || (t.strategy || '') === f.strategy) &&
+      (!f.symbol || t.symbol === f.symbol) &&
+      (!f.session || this.sessionOf(t.date) === f.session) &&
+      (!f.from || t.date.slice(0, 10) >= f.from) &&
+      (!f.to || t.date.slice(0, 10) <= f.to));
+  },
+  percentile(sortedArr, q) {
+    if (!sortedArr.length) return 0;
+    const i = Math.min(sortedArr.length - 1, Math.max(0, Math.floor(q * sortedArr.length)));
+    return sortedArr[i];
+  },
+  // Montecarlo: bootstrap con reemplazo. Cada simulación sortea n operaciones
+  // de tu historial (pueden repetirse) y reconstruye la curva. Mide qué rango
+  // de capital final y drawdown es probable si tu ventaja se mantiene.
+  montecarlo(trades, capital, sims, rng) {
+    sims = sims || 2000; rng = rng || Math.random;
+    const profits = trades.map(t => t.profit);
+    const n = profits.length;
+    if (!n) return null;
+    const finals = [], dds = [], paths = [];
+    for (let s = 0; s < sims; s++) {
+      let bal = capital, peak = capital, maxDD = 0;
+      const path = [capital];
+      for (let i = 0; i < n; i++) {
+        bal += profits[Math.floor(rng() * n)];
+        peak = Math.max(peak, bal);
+        if (peak > 0) maxDD = Math.max(maxDD, (peak - bal) / peak * 100);
+        path.push(bal);
+      }
+      finals.push(bal); dds.push(maxDD); paths.push(path);
+    }
+    finals.sort((a, b) => a - b); dds.sort((a, b) => a - b);
+    const bands = { p5: [], p50: [], p95: [] };
+    for (let i = 0; i <= n; i++) {
+      const col = paths.map(p => p[i]).sort((a, b) => a - b);
+      bands.p5.push(this.percentile(col, 0.05));
+      bands.p50.push(this.percentile(col, 0.50));
+      bands.p95.push(this.percentile(col, 0.95));
+    }
+    return { n, sims, bands,
+      final: { p5: this.percentile(finals, .05), p50: this.percentile(finals, .5), p95: this.percentile(finals, .95) },
+      dd: { p5: this.percentile(dds, .05), p50: this.percentile(dds, .5), p95: this.percentile(dds, .95) },
+      probProfit: finals.filter(f => f > capital).length / sims * 100,
+      probRuin: finals.filter(f => f <= 0).length / sims * 100 };
+  }
+};
+if (typeof module !== 'undefined') module.exports = Stats;
+
+</script>
+<script>
+// Gráficos con canvas propio, sin librerías ni CDN. v3: rejilla suave,
+// relleno degradado, extremos marcados y tooltip al pasar el ratón/tocar.
+const Charts = {
+  _tip: null,
+  _tooltip() {
+    if (!this._tip) {
+      this._tip = document.createElement('div');
+      this._tip.className = 'chart-tip';
+      document.body.appendChild(this._tip);
+    }
+    return this._tip;
+  },
+  _hover(canvas, points, fmt) { // points: [{x, y, label}] en px CSS
+    const tip = this._tooltip();
+    const move = e => {
+      const r = canvas.getBoundingClientRect();
+      const mx = (e.touches ? e.touches[0].clientX : e.clientX) - r.left;
+      let best = null;
+      points.forEach(p => { if (!best || Math.abs(p.x - mx) < Math.abs(best.x - mx)) best = p; });
+      if (!best) return;
+      tip.textContent = fmt(best);
+      tip.style.left = (r.left + best.x) + 'px';
+      tip.style.top = (r.top + best.y) + 'px';
+      tip.style.opacity = '1';
+    };
+    canvas.onmousemove = move;
+    canvas.ontouchmove = move;
+    canvas.onmouseleave = () => tip.style.opacity = '0';
+    canvas.ontouchend = () => tip.style.opacity = '0';
+  },
+  _frame(ctx, min, max, Y) { // rejilla horizontal + etiquetas de valor
+    const { c, w } = ctx;
+    c.font = '11px Inter, system-ui, sans-serif'; c.textAlign = 'left';
+    for (let i = 0; i <= 4; i++) {
+      const v = min + (max - min) * i / 4, y = Y(v);
+      c.strokeStyle = 'rgba(148,170,205,.10)'; c.lineWidth = 1;
+      c.beginPath(); c.moveTo(44, y); c.lineTo(w - 8, y); c.stroke();
+      c.fillStyle = '#64748e'; c.fillText(Math.round(v).toLocaleString('es-ES'), 4, y + 4);
+    }
+  },
+  _scale(vals, w, h) {
+    const min0 = Math.min(...vals), max0 = Math.max(...vals);
+    const pad = (max0 - min0) * 0.12 || Math.abs(max0) * 0.1 || 1;
+    const min = min0 - pad, max = max0 + pad;
+    return { min, max, Y: v => h - 26 - (v - min) / (max - min) * (h - 52) };
+  },
+  line(canvas, points) {
+    const ctx = this._setup(canvas); if (!ctx) return;
+    const { c, w, h } = ctx;
+    if (points.length < 2) return this._empty(ctx, 'Sin datos todavía: sube tu archivo o carga el ejemplo.');
+    const vals = points.map(p => p.bal);
+    const { min, max, Y } = this._scale(vals, w, h);
+    const X = i => 48 + i / (points.length - 1) * (w - 62);
+    this._frame(ctx, min, max, Y);
+    const reduced = matchMedia('(prefers-reduced-motion: reduce)').matches;
+    if (!reduced && !canvas.dataset.animated) {
+      canvas.dataset.animated = '1';
+      const t0 = performance.now(), dur = 750;
+      const step = now => {
+        const k = Math.min(1, (now - t0) / dur);
+        c.save(); c.beginPath(); c.rect(0, 0, w * (1 - Math.pow(1 - k, 3)), h); c.clip();
+        this._drawLine(ctx, points, X, Y, vals); c.restore();
+        if (k < 1) requestAnimationFrame(step); else this.line(canvas, points);
+      };
+      requestAnimationFrame(step);
+      this._hover(canvas, points.map((p, i) => ({ x: X(i), y: Y(p.bal), v: p.bal })),
+        p => 'Capital: ' + p.v.toFixed(2));
+      return;
+    }
+    this._drawLine(ctx, points, X, Y, vals);
+    this._hover(canvas, points.map((p, i) => ({ x: X(i), y: Y(p.bal), v: p.bal })),
+      p => 'Capital: ' + p.v.toFixed(2));
+  },
+  _drawLine(ctx, points, X, Y, vals) {
+    const { c, w, h } = ctx;
+    const up = vals[vals.length - 1] >= vals[0];
+    const col = up ? '#34D399' : '#FB7185';
+    const grad = c.createLinearGradient(0, 10, 0, h - 20);
+    grad.addColorStop(0, up ? 'rgba(52,211,153,.34)' : 'rgba(251,113,133,.34)');
+    grad.addColorStop(1, 'rgba(52,211,153,0)');
+    c.beginPath();
+    points.forEach((p, i) => i ? c.lineTo(X(i), Y(p.bal)) : c.moveTo(X(i), Y(p.bal)));
+    c.lineTo(X(points.length - 1), h - 26); c.lineTo(X(0), h - 26); c.closePath();
+    c.fillStyle = grad; c.fill();
+    c.strokeStyle = col; c.lineWidth = 2.4; c.lineJoin = 'round';
+    c.shadowColor = col; c.shadowBlur = 9; c.beginPath();
+    points.forEach((p, i) => i ? c.lineTo(X(i), Y(p.bal)) : c.moveTo(X(i), Y(p.bal)));
+    c.stroke(); c.shadowBlur = 0;
+    const last = points[points.length - 1];
+    c.fillStyle = col; c.beginPath();
+    c.arc(X(points.length - 1), Y(last.bal), 4.5, 0, 7); c.fill();
+    c.strokeStyle = '#0B1020'; c.lineWidth = 2; c.stroke();
+  },
+  multiLine(canvas, series) { // series: [{label,color,points:[],dash}]
+    const ctx = this._setup(canvas); if (!ctx) return;
+    const { c, w, h } = ctx;
+    const all = series.flatMap(s => s.points);
+    if (all.length < 2) return this._empty(ctx, 'Sin datos todavía: sube tu archivo o carga el ejemplo.');
+    const { min, max, Y } = this._scale(all, w, h);
+    const n = Math.max(...series.map(s => s.points.length));
+    const X = i => 48 + i / (n - 1) * (w - 62);
+    this._frame(ctx, min, max, Y);
+    series.forEach(s => {
+      c.strokeStyle = s.color; c.lineWidth = s.dash ? 1.8 : 2.4; c.lineJoin = 'round';
+      c.setLineDash(s.dash ? [6, 5] : []);
+      if (!s.dash) { c.shadowColor = s.color; c.shadowBlur = 7; }
+      c.beginPath();
+      s.points.forEach((v, i) => i ? c.lineTo(X(i), Y(v)) : c.moveTo(X(i), Y(v)));
+      c.stroke(); c.setLineDash([]); c.shadowBlur = 0;
+      const lv = s.points[s.points.length - 1];
+      c.fillStyle = s.color; c.beginPath(); c.arc(X(s.points.length - 1), Y(lv), 3.6, 0, 7); c.fill();
+    });
+    c.font = '12px Inter, system-ui, sans-serif'; c.textAlign = 'left';
+    let lx = 48;
+    series.forEach(s => {
+      c.fillStyle = s.color; c.beginPath(); c.roundRect(lx, 2, 16, 4, 2); c.fill();
+      c.fillStyle = '#eef2f8'; c.fillText(s.label, lx + 21, 10);
+      lx += 29 + c.measureText(s.label).width + 20;
+    });
+    const real = series[0].points;
+    this._hover(canvas, real.map((v, i) => ({ x: X(i), y: Y(v), i })),
+      p => series.map(s => s.label + ': ' + s.points[p.i].toFixed(0)).join(' · '));
+  },
+  fan(canvas, bands, real) { // abanico Montecarlo p5-p95 + mediana + curva real
+    const ctx = this._setup(canvas); if (!ctx) return;
+    const { c, w, h } = ctx;
+    const all = [...bands.p5, ...bands.p95, ...(real || [])];
+    if (all.length < 2) return this._empty(ctx, 'Sin datos todavía: sube tu archivo o carga el ejemplo.');
+    const { min, max, Y } = this._scale(all, w, h);
+    const n = bands.p50.length;
+    const X = i => 48 + i / (n - 1) * (w - 62);
+    this._frame(ctx, min, max, Y);
+    const grad = c.createLinearGradient(0, 10, 0, h - 20);
+    grad.addColorStop(0, 'rgba(124,108,255,.38)');
+    grad.addColorStop(1, 'rgba(34,211,238,.08)');
+    c.fillStyle = grad; c.beginPath();
+    bands.p95.forEach((v, i) => i ? c.lineTo(X(i), Y(v)) : c.moveTo(X(i), Y(v)));
+    [...bands.p5].reverse().forEach((v, i) => c.lineTo(X(n - 1 - i), Y(v)));
+    c.closePath(); c.fill();
+    const draw = (pts, color, dash, glow) => {
+      c.strokeStyle = color; c.lineWidth = 2.3; c.lineJoin = 'round';
+      c.setLineDash(dash || []);
+      if (glow) { c.shadowColor = color; c.shadowBlur = 8; }
+      c.beginPath();
+      pts.forEach((v, i) => i ? c.lineTo(X(i), Y(v)) : c.moveTo(X(i), Y(v)));
+      c.stroke(); c.setLineDash([]); c.shadowBlur = 0;
+    };
+    draw(bands.p95, 'rgba(124,108,255,.65)');
+    draw(bands.p5, 'rgba(124,108,255,.65)');
+    draw(bands.p50, '#a89bff', [6, 5]);
+    if (real && real.length > 1) draw(real, '#00e887', null, true);
+    c.font = '12px Inter, system-ui, sans-serif'; c.textAlign = 'left';
+    c.fillStyle = '#a89bff'; c.fillText('— Mediana Montecarlo (banda 5-95 %)', 48, 12);
+    if (real && real.length > 1) { c.fillStyle = '#00e887'; c.fillText('— Tu curva real', 48, 29); }
+    this._hover(canvas, bands.p50.map((v, i) => ({ x: X(i), y: Y(v), i })),
+      p => 'p5 ' + bands.p5[p.i].toFixed(0) + ' · mediana ' + bands.p50[p.i].toFixed(0) + ' · p95 ' + bands.p95[p.i].toFixed(0));
+  },
+  bars(canvas, items) { // items: [{key, pnl}]
+    const ctx = this._setup(canvas); if (!ctx) return;
+    const { c, w, h } = ctx;
+    if (!items.length) return this._empty(ctx, 'Sin datos todavía.');
+    const max = Math.max(...items.map(i => Math.abs(i.pnl)), 1);
+    const bw = (w - 24) / items.length;
+    const zeroY = h / 2;
+    c.strokeStyle = 'rgba(148,170,205,.16)'; c.lineWidth = 1;
+    [0.25, 0.75].forEach(f => {
+      c.beginPath(); c.moveTo(8, h * f); c.lineTo(w - 8, h * f); c.stroke();
+    });
+    c.strokeStyle = 'rgba(148,170,205,.4)';
+    c.beginPath(); c.moveTo(8, zeroY); c.lineTo(w - 8, zeroY); c.stroke();
+    const pts = [];
+    items.forEach((it, i) => {
+      const bh = Math.max(Math.abs(it.pnl) / max * (h / 2 - 30), it.pnl ? 3 : 0);
+      const x = 12 + i * bw + 3, bwv = Math.max(bw - 7, 4);
+      const y = it.pnl >= 0 ? zeroY - bh : zeroY;
+      const grad = c.createLinearGradient(0, y, 0, y + bh);
+      if (it.pnl >= 0) { grad.addColorStop(0, '#00e887'); grad.addColorStop(1, 'rgba(0,179,104,.55)'); }
+      else { grad.addColorStop(0, 'rgba(214,31,66,.55)'); grad.addColorStop(1, '#ff3b5c'); }
+      c.fillStyle = grad;
+      c.shadowColor = it.pnl >= 0 ? 'rgba(0,232,135,.6)' : 'rgba(255,59,92,.6)';
+      c.shadowBlur = 8;
+      c.beginPath(); c.roundRect(x, y, bwv, bh, 4); c.fill();
+      c.shadowBlur = 0;
+      c.fillStyle = '#93a3ba'; c.font = '11px Inter, system-ui, sans-serif'; c.textAlign = 'center';
+      c.fillText(String(it.key), 12 + i * bw + bw / 2, h - 7);
+      pts.push({ x: 12 + i * bw + bw / 2, y: it.pnl >= 0 ? y : y + bh, it });
+    });
+    this._hover(canvas, pts, p => p.it.key + ': ' + (p.it.pnl >= 0 ? '+' : '') + p.it.pnl.toFixed(2));
+  },
+  _setup(canvas) {
+    if (!canvas) return null;
+    const dpr = window.devicePixelRatio || 1;
+    const w = canvas.clientWidth, h = canvas.height;
+    canvas.width = w * dpr; canvas.height = h * dpr; canvas.style.height = h + 'px';
+    const c = canvas.getContext('2d'); c.scale(dpr, dpr);
+    return { c, w, h };
+  },
+  _empty(ctx, txt) {
+    const { c, w, h } = ctx;
+    c.fillStyle = '#64748e'; c.font = '14px Inter, system-ui, sans-serif'; c.textAlign = 'center';
+    c.fillText(txt, w / 2, h / 2);
+  }
+};
+
+</script>
+<script>
+// Apartado IA «trae tu propia clave» (BYOK).
+// La clave del usuario se guarda SOLO en su navegador (localStorage, clave
+// separada del journal) y solo se envía al proveedor que él elige, en la
+// petición que él lanza. Nunca viaja a ningún otro sitio: no hay servidor.
+// A los proveedores se les manda un resumen compacto de agregados del
+// journal, no el historial operación a operación.
+const AI = {
+  KEY: 'journalTradingAI',
+  PROVIDERS: {
+    openai: { label:'OpenAI', baseUrl:'https://api.openai.com/v1', model:'gpt-4o-mini',
+      models:['gpt-4o-mini','gpt-4o','gpt-4.1-mini'],
+      help:'Clave en platform.openai.com → API keys. Necesitas saldo; el coste corre de tu cuenta.' },
+    anthropic: { label:'Anthropic (Claude)', baseUrl:'https://api.anthropic.com/v1', model:'claude-sonnet-4-5',
+      models:['claude-sonnet-4-5','claude-haiku-4-5','claude-opus-4-5'],
+      help:'Clave en console.anthropic.com → API keys. Necesitas saldo; el coste corre de tu cuenta.' },
+    gemini: { label:'Google Gemini', baseUrl:'https://generativelanguage.googleapis.com/v1beta/openai', model:'gemini-2.5-flash',
+      models:['gemini-2.5-flash','gemini-2.5-pro'],
+      help:'Clave gratuita o de pago en Google AI Studio (aistudio.google.com → Get API key). Endpoint compatible con OpenAI de Google.' },
+    xai: { label:'xAI (Grok)', baseUrl:'https://api.x.ai/v1', model:'grok-4',
+      models:['grok-4','grok-4-fast','grok-3-mini'],
+      help:'Clave en console.x.ai → API Keys. Necesitas saldo; el coste corre de tu cuenta.' },
+    deepseek: { label:'DeepSeek', baseUrl:'https://api.deepseek.com', model:'deepseek-chat',
+      models:['deepseek-chat','deepseek-reasoner'],
+      help:'Clave en platform.deepseek.com → API keys. Ojo: su URL base va sin /v1.' },
+    mistral: { label:'Mistral', baseUrl:'https://api.mistral.ai/v1', model:'mistral-large-latest',
+      models:['mistral-large-latest','mistral-medium-latest','mistral-small-latest'],
+      help:'Clave en console.mistral.ai → API Keys. Necesitas saldo o plan; el coste corre de tu cuenta.' },
+    groq: { label:'Groq', baseUrl:'https://api.groq.com/openai/v1', model:'llama-3.3-70b-versatile',
+      models:['llama-3.3-70b-versatile','llama-3.1-8b-instant'],
+      help:'Clave en console.groq.com → API Keys. Tiene nivel gratuito con límites.' },
+    openrouter: { label:'OpenRouter', baseUrl:'https://openrouter.ai/api/v1', model:'openai/gpt-4o-mini',
+      models:['openai/gpt-4o-mini','anthropic/claude-sonnet-4.5','google/gemini-2.5-flash','deepseek/deepseek-chat'],
+      help:'Una clave para muchos modelos: openrouter.ai → Keys. El modelo se escribe como proveedor/modelo.' },
+    together: { label:'Together AI', baseUrl:'https://api.together.xyz/v1', model:'meta-llama/Llama-3.3-70B-Instruct-Turbo',
+      models:['meta-llama/Llama-3.3-70B-Instruct-Turbo','deepseek-ai/DeepSeek-V3'],
+      help:'Clave en api.together.xyz → API Keys. Necesitas saldo; el coste corre de tu cuenta.' },
+    perplexity: { label:'Perplexity (Sonar)', baseUrl:'https://api.perplexity.ai', model:'sonar',
+      models:['sonar','sonar-pro','sonar-reasoning-pro'],
+      help:'Clave en perplexity.ai → Settings → API. Modelos Sonar con búsqueda web; su URL base va sin /v1.' },
+    cohere: { label:'Cohere', baseUrl:'https://api.cohere.com/compatibility/v1', model:'command-a-03-2025',
+      models:['command-a-03-2025','command-r-plus-08-2024','command-r-08-2024'],
+      help:'Clave en dashboard.cohere.com → API Keys. Usa su endpoint de compatibilidad con OpenAI.' },
+    ollama: { label:'Ollama (local, en tu ordenador)', baseUrl:'http://localhost:11434/v1', model:'llama3.1',
+      models:['llama3.1','qwen2.5','mistral'], keyOptional:true, local:true,
+      help:'Sin clave y sin coste: Ollama debe estar corriendo en tu ordenador con el modelo descargado (ollama pull llama3.1). Si el navegador bloquea localhost, arranca Ollama con OLLAMA_ORIGINS=*.' },
+    lmstudio: { label:'LM Studio (local, en tu ordenador)', baseUrl:'http://localhost:1234/v1', model:'',
+      models:[], keyOptional:true, local:true,
+      help:'Sin clave y sin coste: en LM Studio carga un modelo, arranca el servidor local y escribe aquí su nombre exacto. Activa CORS en el servidor si el navegador lo bloquea.' },
+    compatible: { label:'Personalizada (compatible con OpenAI)', baseUrl:'', model:'',
+      models:[],
+      help:'Cualquier otro proveedor o pasarela compatible con la API de OpenAI: escribe su URL base, tu clave y el modelo tal como lo pide.' }
+  },
+
+  load() {
+    try {
+      const raw = localStorage.getItem(this.KEY);
+      if (raw) return JSON.parse(raw);
+    } catch (e) { /* corrupto: empezar de cero */ }
+    return { provider: 'openai', apiKey: '', baseUrl: '', model: '' };
+  },
+  save(cfg) { localStorage.setItem(this.KEY, JSON.stringify(cfg)); },
+  wipe() { localStorage.removeItem(this.KEY); },
+
+  // --- Resumen compacto de agregados (nunca miles de operaciones) ---
+  buildSummary(state, Stats) {
+    const trades = state.trades || [];
+    const s = Stats.summary(trades);
+    const cur = (state.settings && state.settings.currency) || '€';
+    const r2 = v => Math.round(v * 100) / 100;
+    const group = keyFn => Stats.groupBy(trades, keyFn).slice(0, 12).map(g => ({
+      clave: g.key, operaciones: g.n, pnl: r2(g.pnl),
+      winrate_pct: g.n ? Math.round(g.wins / g.n * 100) : 0
+    }));
+    const daily = Object.values(Stats.dailyPnl(trades)).sort((a, b) => a.date < b.date ? -1 : 1);
+    const psyEntries = Object.entries(state.psychology || {}).sort();
+    const tagStats = {};
+    psyEntries.forEach(([d, p]) => (p.tags || []).forEach(tag => {
+      tagStats[tag] = tagStats[tag] || { etiqueta: tag, dias: 0, pnl_esos_dias: 0 };
+      tagStats[tag].dias++;
+      tagStats[tag].pnl_esos_dias += (daily.find(x => x.date === d) || { pnl: 0 }).pnl;
+    }));
+    Object.values(tagStats).forEach(t => t.pnl_esos_dias = r2(t.pnl_esos_dias));
+    const moods = {}, plans = {};
+    psyEntries.forEach(([, p]) => {
+      if (p.mood) moods[p.mood] = (moods[p.mood] || 0) + 1;
+      if (p.plan) plans[p.plan] = (plans[p.plan] || 0) + 1;
+    });
+    // Últimos 7 días con operativa, agregados por día (no operación a operación)
+    const lastDays = daily.slice(-7).map(d => ({ fecha: d.date, pnl: r2(d.pnl), operaciones: d.n }));
+    const capital = (state.settings && state.settings.capital) || 0;
+    return {
+      moneda: cur,
+      capital_inicial: capital,
+      capital_actual: r2(capital + s.pnl),
+      riesgo_objetivo_pct: (state.settings && state.settings.riskPct) || null,
+      operaciones: s.n,
+      dias_operados: daily.length,
+      periodo: daily.length ? { desde: daily[0].date, hasta: daily[daily.length - 1].date } : null,
+      pnl_total: r2(s.pnl),
+      winrate_pct: r2(s.winrate),
+      profit_factor: isFinite(s.profitFactor) ? r2(s.profitFactor) : null,
+      ganancia_media: r2(s.avgWin),
+      perdida_media: r2(s.avgLoss),
+      r_medio: r2(s.rMultiple),
+      esperanza_por_operacion: r2(s.expectancy),
+      mejor_operacion: r2(s.best),
+      peor_operacion: r2(s.worst),
+      mejor_racha: s.bestStreak,
+      peor_racha: s.worstStreak,
+      drawdown_maximo_pct: r2(Stats.drawdown(trades, capital)),
+      por_instrumento: group(t => t.symbol),
+      por_estrategia: group(t => t.strategy || '(sin estrategia)'),
+      por_direccion: group(t => t.direction || '(sin dirección)'),
+      por_hora: group(t => new Date(t.date).getHours() + 'h'),
+      ultimos_dias: lastDays,
+      psicologia: {
+        dias_registrados: psyEntries.length,
+        estados: moods,
+        plan_seguido: plans,
+        errores: Object.values(tagStats).sort((a, b) => a.pnl_esos_dias - b.pnl_esos_dias),
+        notas_recientes: psyEntries.slice(-5).map(([d, p]) => ({
+          fecha: d, estado: p.mood || null, plan: p.plan || null,
+          etiquetas: p.tags || [], nota: (p.note || '').slice(0, 280)
+        }))
+      }
+    };
+  },
+
+  // Solo la última semana (lunes a hoy), mismo formato compacto
+  buildWeekSummary(state, Stats) {
+    const now = new Date(); const monday = new Date(now);
+    monday.setDate(now.getDate() - ((now.getDay() + 6) % 7)); monday.setHours(0, 0, 0, 0);
+    const weekState = {
+      trades: (state.trades || []).filter(t => new Date(t.date) >= monday),
+      psychology: Object.fromEntries(Object.entries(state.psychology || {})
+        .filter(([d]) => new Date(d) >= monday)),
+      settings: state.settings
+    };
+    return this.buildSummary(weekState, Stats);
+  },
+
+  SYSTEM: 'Eres un analista de operativa para un journal de trading. Respondes en español, ' +
+    'directo y concreto, separando hechos (de los datos) de inferencias. Nada de recomendaciones ' +
+    'de compra o venta ni promesas de rentabilidad: analizas proceso, riesgo, patrones y psicología. ' +
+    'Si la muestra es pequeña, dilo. Usa cifras de los datos que se te dan, no inventes.',
+
+  PROMPTS: {
+    operativa: 'Analiza mi operativa con estos agregados de mi journal: qué funciona, qué no, ' +
+      'riesgo real frente a mi objetivo, y las 3 mejoras de proceso con más impacto.',
+    semana: 'Revisa mi semana de operativa con estos agregados: cómo fue, qué se repitió, ' +
+      'disciplina y un solo foco concreto para la semana que viene.',
+    patrones: 'Detecta patrones de errores en estos agregados: qué etiquetas de psicología, ' +
+      'instrumentos, horas o direcciones me cuestan más, y qué regla simple cortaría cada patrón.'
+  },
+
+  // --- Construcción de payloads por proveedor (testeable sin red) ---
+  buildRequest(cfg, system, userText) {
+    const provider = cfg.provider || 'openai';
+    const preset = this.PROVIDERS[provider] || this.PROVIDERS.openai;
+    const base = (cfg.baseUrl || preset.baseUrl || '').replace(/\/+$/, '');
+    const model = cfg.model || preset.model;
+    if (!base) throw new Error('Falta la URL base de tu pasarela.');
+    if (!model) throw new Error('Falta el nombre del modelo.');
+    if (provider === 'anthropic') {
+      return {
+        url: base + '/messages',
+        options: {
+          method: 'POST',
+          headers: {
+            'Content-Type': 'application/json',
+            'x-api-key': cfg.apiKey,
+            'anthropic-version': '2023-06-01',
+            // Permite la llamada directa desde el navegador (CORS de Anthropic)
+            'anthropic-dangerous-direct-browser-access': 'true'
+          },
+          body: JSON.stringify({
+            model, max_tokens: 1500, system,
+            messages: [{ role: 'user', content: userText }]
+          })
+        }
+      };
+    }
+    // OpenAI y compatibles: /chat/completions
+    return {
+      url: base + '/chat/completions',
+      options: {
+        method: 'POST',
+        headers: {
+          'Content-Type': 'application/json',
+          'Authorization': 'Bearer ' + (cfg.apiKey || 'local')
+        },
+        body: JSON.stringify({
+          model, max_tokens: 1500,
+          messages: [
+            { role: 'system', content: system },
+            { role: 'user', content: userText }
+          ]
+        })
+      }
+    };
+  },
+
+  extractText(provider, data) {
+    if (provider === 'anthropic') {
+      const blocks = (data && data.content) || [];
+      return blocks.filter(b => b.type === 'text').map(b => b.text).join('\n').trim();
+    }
+    const msg = data && data.choices && data.choices[0] && data.choices[0].message;
+    return ((msg && msg.content) || '').trim();
+  },
+
+  friendlyError(status, data, providerLabel) {
+    const detail = (data && ((data.error && (data.error.message || data.error.type)) || data.message)) || '';
+    if (status === 401 || status === 403)
+      return 'Clave rechazada por ' + providerLabel + ' (error ' + status + '). Revisa que la clave sea correcta, esté activa y tenga saldo/permisos.' + (detail ? ' Detalle: ' + detail : '');
+    if (status === 404)
+      return 'No encontrado (404): revisa el nombre del modelo y, si usas pasarela, la URL base.' + (detail ? ' Detalle: ' + detail : '');
+    if (status === 429)
+      return 'Límite alcanzado en ' + providerLabel + ' (429): sin saldo, cuota agotada o demasiadas peticiones seguidas. Espera un poco o revisa tu cuenta.' + (detail ? ' Detalle: ' + detail : '');
+    if (status >= 500)
+      return providerLabel + ' ha devuelto un error de servidor (' + status + '). Prueba de nuevo en unos minutos.';
+    return 'Error ' + status + ' de ' + providerLabel + '.' + (detail ? ' Detalle: ' + detail : '');
+  },
+
+  async ask(cfg, system, userText, fetchFn) {
+    const preset0 = this.PROVIDERS[cfg.provider] || {};
+    if (!cfg.apiKey && !preset0.keyOptional) throw new Error('Sin clave: pega tu clave de API arriba y guarda. Sin clave no se envía nada a ningún sitio.');
+    const { url, options } = this.buildRequest(cfg, system, userText);
+    const label = (this.PROVIDERS[cfg.provider] || {}).label || 'tu proveedor';
+    let res;
+    try {
+      res = await (fetchFn || fetch)(url, options);
+    } catch (e) {
+      throw new Error('No se pudo contactar con ' + label + ' desde el navegador. Puede ser tu conexión o que el proveedor bloquee llamadas directas desde navegador (CORS). En ese caso usa una pasarela compatible con OpenAI con tu propia URL base, que suele permitirlo.');
+    }
+    let data = null;
+    try { data = await res.json(); } catch (e) { /* respuesta no JSON */ }
+    if (!res.ok) throw new Error(this.friendlyError(res.status, data, label));
+    const text = this.extractText(cfg.provider, data);
+    if (!text) throw new Error(label + ' respondió sin texto. Prueba con otro modelo.');
+    return text;
+  }
+};
+if (typeof module !== 'undefined') module.exports = AI;
+
+</script>
+<script>
+// Aplicación principal del journal.
+let state = Store.load();
+const $ = id => document.getElementById(id);
+const TAGS = ['FOMO', 'Revancha', 'Mover stop', 'Sobreoperar', 'Sin plan', 'Tamaño excesivo', 'Salir antes', 'No dejar correr'];
+const money = v => (v >= 0 ? '+' : '') + v.toFixed(2) + ' ' + state.settings.currency;
+const cls = v => v > 0 ? 'pos' : v < 0 ? 'neg' : '';
+// T-004: PF sin pérdidas no se muestra como ∞ (engañoso con n pequeño)
+const pfText = (pf, n) => isFinite(pf) ? pf.toFixed(2) : `sin pérdidas (n=${n})`;
+const dayKey = iso => iso.slice(0, 10);
+const today = () => new Date().toISOString().slice(0, 10);
+
+// --- Navegación ---
+function showView(view) {
+  document.querySelectorAll('#tabs button').forEach(b => b.classList.toggle('active', b.dataset.view === view));
+  document.querySelectorAll('.bottom-nav button[data-view]').forEach(b => b.classList.toggle('active', b.dataset.view === view));
+  document.querySelectorAll('.view').forEach(v => v.classList.toggle('hidden', v.id !== 'view-' + view));
+  // La cabina (hero + importador) solo vive en la vista Día/Hoy:
+  // al cambiar de apartado cambia toda la pantalla, también IA y Ajustes.
+  const enCabina = view === 'dia';
+  $('hero').classList.toggle('hidden', !enCabina);
+  $('importer').classList.toggle('hidden', !enCabina);
+  window.scrollTo({ top: 0 });
+  render();
+  if (view === 'montecarlo') runMontecarlo();
+}
+$('tabs').addEventListener('click', e => {
+  const btn = e.target.closest('button[data-view]'); if (btn) showView(btn.dataset.view);
+});
+document.querySelector('.bottom-nav').addEventListener('click', e => {
+  const btn = e.target.closest('button[data-view]'); if (btn) showView(btn.dataset.view);
+});
+
+// --- T-006: filtros combinables y modo cliente ---
+const filters = { strategy: '', symbol: '', session: '', from: '', to: '' };
+let clientMode = false;
+// T-008: en modo cliente ninguna acción toca el almacenamiento real.
+function clientGuard(msgId) {
+  if (!clientMode) return false;
+  const msg = 'Modo cliente: acción bloqueada para no tocar tus datos reales. Sal del modo cliente para hacerlo.';
+  if (msgId && $(msgId)) $(msgId).textContent = msg;
+  toast(msg);
+  return true;
+}
+const visibleTrades = () => Stats.filterTrades(state.trades, filters);
+function renderFilterOptions() {
+  const fill = (id, values, current) => {
+    const el = $(id);
+    el.innerHTML = '<option value="">' + (id === 'fSymbol' ? 'Todos' : 'Todas') + '</option>' +
+      values.map(v => `<option value="${v}"${v === current ? ' selected' : ''}>${v}</option>`).join('');
+  };
+  fill('fStrategy', [...new Set(state.trades.map(t => t.strategy).filter(Boolean))].sort(), filters.strategy);
+  fill('fSymbol', [...new Set(state.trades.map(t => t.symbol).filter(Boolean))].sort(), filters.symbol);
+  fill('fSession', [...new Set(state.trades.map(t => Stats.sessionOf(t.date)))].sort(), filters.session);
+  const n = visibleTrades().length, total = state.trades.length;
+  const active = Object.values(filters).some(Boolean);
+  $('filterInfo').textContent = active
+    ? `Mostrando n = ${n} de ${total} operaciones (filtros activos)`
+    : `n = ${total} operaciones`;
+}
+[['fStrategy','strategy'],['fSymbol','symbol'],['fSession','session'],['fFrom','from'],['fTo','to']]
+.forEach(([id, key]) => $(id).addEventListener('change', () => { filters[key] = $(id).value; render(); }));
+$('btnClearFilters').onclick = () => {
+  Object.keys(filters).forEach(k => filters[k] = '');
+  ['fFrom','fTo'].forEach(id => $(id).value = '');
+  render();
+};
+
+// --- Importación CSV con mapeo y vista previa ---
+let pending = null;
+$('fileInput').addEventListener('change', async e => {
+  if (clientGuard('importMsg')) { e.target.value = ''; return; }
+  const file = e.target.files[0]; if (!file) return;
+  const text = await file.text();
+  const { headers, rows } = Importer.parseCSV(text);
+  if (!headers.length) { $('importMsg').textContent = 'Archivo vacío o no válido.'; return; }
+  const map = Importer.detect(headers);
+  pending = { headers, rows, map };
+  renderMapping();
+});
+function renderMapping() {
+  const fields = { date: 'Fecha', symbol: 'Instrumento', direction: 'Dirección', entry: 'Entrada', exit: 'Salida', volume: 'Volumen', strategy: 'Estrategia (opcional)', profit: 'Beneficio/P&L', id: 'ID/Ticket (opcional)', r: 'R (opcional)', risk: 'Riesgo € (opcional)', entrable: '⭐ Entrable (opcional)' };
+  $('mapping').classList.remove('hidden');
+  $('mapping').innerHTML = '<h3>Columnas detectadas (ajústalas si hace falta)</h3>' +
+    Object.entries(fields).map(([f, label]) =>
+      `<label>${label} <select data-field="${f}">
+        <option value="-1">— ninguna —</option>
+        ${pending.headers.map((h, i) => `<option value="${i}" ${pending.map[f] === i ? 'selected' : ''}>${h}</option>`).join('')}
+      </select></label>`).join('') +
+    '<button class="btn primary" id="btnPreview">Vista previa</button>';
+  $('btnPreview').onclick = () => {
+    document.querySelectorAll('#mapping select').forEach(s => {
+      const v = +s.value; if (v >= 0) pending.map[s.dataset.field] = v; else delete pending.map[s.dataset.field];
+    });
+    if (pending.map.date == null || pending.map.profit == null) {
+      $('importMsg').textContent = 'Faltan columnas obligatorias: fecha y beneficio.'; return;
+    }
+    const { trades, errors, rejected } = Importer.toTrades(pending.headers, pending.rows, pending.map);
+    pending.trades = trades;
+    const { fresh: freshPreview, duplicates: dupN } = Importer.dedupe(trades, state.trades.map(t => t.id));
+    $('preview').classList.remove('hidden');
+    $('preview').innerHTML = `<h3>Vista previa: ${freshPreview.length} nuevas · ${dupN} duplicadas · ${rejected.length} rechazadas${rejected.length ? ' (' + rejected.slice(0, 5).map(r => 'fila ' + r.row + ': ' + r.reason).join('; ') + (rejected.length > 5 ? '…' : '') + ')' : ''}</h3>
+      <div class="tablewrap"><table><tr><th>Fecha</th><th>Instrumento</th><th>Dirección</th><th>Entrada</th><th>Salida</th><th>Volumen</th><th>P&L</th></tr>
+      ${trades.slice(0, 8).map(t => `<tr><td>${t.date.slice(0, 16).replace('T', ' ')}</td><td>${t.symbol}</td><td>${t.direction}</td><td>${t.entry ?? '—'}</td><td>${t.exit ?? '—'}</td><td>${t.volume ?? '—'}</td><td class="${cls(t.profit)}">${money(t.profit)}</td></tr>`).join('')}
+      </table></div>
+      <button class="btn primary" id="btnConfirmImport">Guardar ${freshPreview.length} operaciones nuevas (${dupN} duplicadas omitidas)</button>`;
+    $('btnConfirmImport').onclick = () => {
+      if (clientGuard('importMsg')) return;
+      const { fresh } = Importer.dedupe(pending.trades, state.trades.map(t => t.id));
+      state.trades.push(...fresh);
+      state.trades.sort((a, b) => new Date(a.date) - new Date(b.date));
+      Store.save(state);
+      $('importMsg').textContent = `Guardadas ${fresh.length} operaciones nuevas (${pending.trades.length - fresh.length} duplicadas omitidas).`;
+      $('mapping').classList.add('hidden'); $('preview').classList.add('hidden');
+      render();
+    };
+  };
+}
+
+// Arrastrar y soltar el CSV sobre la zona de subida
+const importerEl = $('importer');
+['dragenter', 'dragover'].forEach(ev => importerEl.addEventListener(ev, e => {
+  e.preventDefault(); importerEl.classList.add('drag');
+}));
+['dragleave', 'drop'].forEach(ev => importerEl.addEventListener(ev, e => {
+  e.preventDefault(); importerEl.classList.remove('drag');
+}));
+importerEl.addEventListener('drop', e => {
+  const file = e.dataTransfer.files[0]; if (!file) return;
+  const dt = new DataTransfer(); dt.items.add(file);
+  $('fileInput').files = dt.files;
+  $('fileInput').dispatchEvent(new Event('change'));
+});
+
+// --- Datos de ejemplo, exportar/importar, borrar ---
+function enterClientMode() {
+  clientMode = true; Store.blocked = true;
+  const syms = ['EURUSD', 'GBPUSD', 'XAUUSD', 'US500'];
+  const strats = ['VWAP', 'Ruptura', 'Rango'];
+  const trades = []; const now = new Date();
+  let seed = 42; const rnd = () => (seed = (seed * 1103515245 + 12345) % 2147483648) / 2147483648;
+  for (let d = 60; d >= 0; d--) {
+    const day = new Date(now); day.setDate(now.getDate() - d);
+    if ([0, 6].includes(day.getDay())) continue;
+    for (let i = 0; i < 3; i++) {
+      const dt = new Date(day); dt.setHours(9 + i * 3, Math.floor(rnd() * 50));
+      const win = rnd() > 0.45;
+      const profit = Math.round((win ? rnd() * 60 + 5 : -(rnd() * 35 + 5)) * 100) / 100;
+      trades.push({ id: 'sample-' + dt.getTime() + i, date: dt.toISOString(), symbol: syms[(d + i) % 4],
+        strategy: strats[(d + i) % 3], direction: rnd() > 0.5 ? 'COMPRA' : 'VENTA',
+        entry: 1.08, exit: 1.081, volume: 0.1, profit,
+        r: Math.round(profit / 25 * 100) / 100, entrable: i === 0 });
+    }
+  }
+  state = { ...state, trades, psychology: {} };
+  $('clientBanner').classList.remove('hidden');
+  $('importMsg').textContent = 'Modo cliente: ejemplo ficticio en pantalla, tus datos reales intactos y sin guardar nada.';
+  render();
+}
+function exitClientMode() {
+  clientMode = false; Store.blocked = false;
+  state = Store.load();
+  $('clientBanner').classList.add('hidden');
+  $('importMsg').textContent = 'Modo cliente cerrado: vuelves a tus datos reales.';
+  render();
+}
+$('btnClientMode').onclick = enterClientMode;
+$('btnExitClient').onclick = exitClientMode;
+$('btnSample').onclick = enterClientMode;
+function exportBackup() {
+  const data = { ...Store.withoutDemo(state), version: 2, exportedAt: new Date().toISOString() };
+  const blob = new Blob([JSON.stringify(data, null, 2)], { type: 'application/json' });
+  const a = document.createElement('a');
+  a.href = URL.createObjectURL(blob); a.download = 'journal-copia.json'; a.click();
+  return data.trades.length;
+}
+$('btnExport').onclick = () => { if (clientGuard('importMsg')) return; $('importMsg').textContent = `Copia exportada: ${exportBackup()} operaciones.`; };
+$('btnBackup').onclick = () => { if (clientGuard('backupMsg')) return; $('backupMsg').textContent = `Copia completa exportada: ${exportBackup()} operaciones. Guárdala fuera del navegador.`; };
+$('restoreJson').addEventListener('change', async e => {
+  if (clientGuard('backupMsg')) { e.target.value = ''; return; }
+  try {
+    const clean = Importer.validateState(JSON.parse(await e.target.files[0].text()));
+    if (!clean) throw new Error('formato');
+    state = clean; clientMode = false; $('clientBanner').classList.add('hidden');
+    Store.save(state); render();
+    $('backupMsg').textContent = `Copia restaurada y verificada: ${clean.trades.length} operaciones, capital ${clean.settings.capital} ${clean.settings.currency}.`;
+  } catch { $('backupMsg').textContent = 'Esa copia no es válida: no se ha cambiado nada.'; }
+});
+$('btnExportCsv').onclick = () => {
+  if (clientGuard('importMsg')) return;
+  const real = Store.withoutDemo(state).trades;
+  if (!real.length) { $('importMsg').textContent = 'No hay operaciones que exportar todavía.'; return; }
+  const blob = new Blob([Importer.toCSV(real)], { type: 'text/csv' });
+  const a = document.createElement('a');
+  a.href = URL.createObjectURL(blob); a.download = 'journal-operaciones.csv'; a.click();
+  $('importMsg').textContent = `Exportadas ${real.length} operaciones en CSV.`;
+};
+$('importJson').addEventListener('change', async e => {
+  if (clientGuard('importMsg')) { e.target.value = ''; return; }
+  try {
+    const clean = Importer.validateState(JSON.parse(await e.target.files[0].text()));
+    if (!clean) throw new Error('formato');
+    state = clean; Store.save(state); render();
+    $('importMsg').textContent = `Copia importada y validada: ${clean.trades.length} operaciones.`;
+  } catch { $('importMsg').textContent = 'Esa copia no es válida: no se ha cambiado nada.'; }
+});
+// --- T-005: hoja de registro, chips y toast ---
+let toastTimer = 0;
+function toast(text) {
+  const el = $('toast'); el.textContent = text; el.classList.remove('hidden');
+  clearTimeout(toastTimer); toastTimer = setTimeout(() => el.classList.add('hidden'), 3200);
+}
+function openQuick() {
+  $('quick').classList.remove('hidden'); $('sheetBackdrop').classList.remove('hidden');
+  document.body.classList.add('sheet-open');
+  if (!$('qDate').value) {
+    const now = new Date(); now.setMinutes(now.getMinutes() - now.getTimezoneOffset());
+    $('qDate').value = now.toISOString().slice(0, 16);
+  }
+  setTimeout(() => $('qSymbol').focus(), 60);
+}
+function closeQuick() {
+  $('quick').classList.add('hidden'); $('sheetBackdrop').classList.add('hidden');
+  document.body.classList.remove('sheet-open');
+}
+document.querySelectorAll('[data-open-quick]').forEach(b => b.addEventListener('click', openQuick));
+$('btnOpenQuick').addEventListener('click', openQuick);
+$('btnCloseQuick').addEventListener('click', closeQuick);
+$('sheetBackdrop').addEventListener('click', closeQuick);
+document.addEventListener('keydown', e => { if (e.key === 'Escape') closeQuick(); });
+document.querySelectorAll('.chip[data-symbol]').forEach(chip => chip.addEventListener('click', () => {
+  $('qSymbol').value = chip.dataset.symbol;
+  document.querySelectorAll('.chip[data-symbol]').forEach(c => c.classList.toggle('on', c === chip));
+  $('qProfit').focus();
+}));
+document.querySelectorAll('.chip[data-direction]').forEach(chip => chip.addEventListener('click', () => {
+  $('qDirection').value = chip.dataset.direction;
+  document.querySelectorAll('.chip[data-direction]').forEach(c => c.classList.toggle('on', c === chip));
+}));
+$('btnSampleHero').addEventListener('click', () => $('btnSample').click());
+
+// --- Registro rápido manual (<1 minuto) ---
+$('quickForm').addEventListener('submit', e => {
+  e.preventDefault();
+  const symbol = $('qSymbol').value.trim().toUpperCase();
+  const profit = parseFloat(String($('qProfit').value).replace(',', '.'));
+  if (!symbol || isNaN(profit)) { $('quickMsg').textContent = 'Faltan instrumento o beneficio válido.'; return; }
+  const when = $('qDate').value ? new Date($('qDate').value) : new Date();
+  if (isNaN(when)) { $('quickMsg').textContent = 'Fecha no válida.'; return; }
+  const trade = { id: 'manual-' + when.getTime() + '-' + state.trades.length,
+    date: when.toISOString(), symbol, direction: $('qDirection').value,
+    entry: NaN, exit: NaN, volume: parseFloat($('qVolume').value),
+    strategy: $('qStrategy').value.trim(), profit,
+    r: isFinite(parseFloat($('qR').value)) ? parseFloat($('qR').value) : null,
+    entrable: $('qEntrable').checked };
+  const finish = () => {
+    state.trades.push(trade);
+    state.trades.sort((a, b) => new Date(a.date) - new Date(b.date));
+    if (!clientMode) Store.save(state);
+    render();
+  };
+  const shotFile = $('qShot').files[0];
+  if (shotFile && shotFile.size <= 1500000) {
+    const reader = new FileReader();
+    reader.onload = () => { trade.shot = reader.result; finish(); };
+    reader.onerror = finish;
+    reader.readAsDataURL(shotFile);
+  } else {
+    if (shotFile) $('quickMsg').textContent = 'Captura demasiado grande (>1,5 MB): operación guardada sin captura.';
+    finish();
+  }
+  $('quickMsg').textContent = `Guardada: ${symbol} ${$('qDirection').value} ${money(profit)}. Total en el journal: ${state.trades.length} operaciones.`;
+  toast(`✓ ${symbol} ${money(profit)} guardada`);
+  $('qProfit').value = ''; closeQuick();
+});
+$('btnWipe').onclick = () => {
+  if (clientGuard('importMsg')) return;
+  if (confirm('¿Borrar todas tus operaciones, psicología y ajustes de este navegador?')) {
+    Store.wipe(); AI.wipe(); aiCfg = AI.load(); state = Store.load(); render(); renderAiCfg();
+    $('importMsg').textContent = 'Datos borrados.';
+  }
+};
+
+// --- Render de vistas ---
+function statCards(el, items) {
+  el.innerHTML = items.map(([label, value, c]) =>
+    `<div class="stat ${c === 'pos' ? 'up' : c === 'neg' ? 'down' : ''}"><div class="label">${label}</div><div class="value ${c || ''}">${value}</div></div>`).join('');
+}
+function render() {
+  renderFilterOptions();
+  const trades = visibleTrades();
+  renderHero(trades);
+  // Día
+  if (!$('dayPicker').value) $('dayPicker').value = trades.length ? dayKey(trades[trades.length - 1].date) : today();
+  const day = trades.filter(t => dayKey(t.date) === $('dayPicker').value);
+  const ds = Stats.summary(day);
+  statCards($('dayStats'), [
+    ['P&L del día', money(ds.pnl), cls(ds.pnl)], ['Operaciones', ds.n],
+    ['Ganadoras / perdedoras', `${ds.wins} / ${ds.losses}`],
+    ['Winrate', ds.winrate.toFixed(0) + ' %'], ['Mejor', money(ds.best), 'pos'],
+    ['Peor', money(ds.worst), 'neg'], ['Racha actual', ds.streak]
+  ]);
+  $('dayTable').innerHTML = '<tr><th>Hora</th><th>Instrumento</th><th>Dirección</th><th>Entrada</th><th>Salida</th><th>Volumen</th><th>P&L</th><th>R</th><th>⭐</th><th>Captura</th></tr>' +
+    (day.map(t => `<tr><td>${t.date.slice(11, 16)}</td><td>${t.symbol}</td><td>${t.direction}</td><td>${t.entry ?? '—'}</td><td>${t.exit ?? '—'}</td><td>${t.volume ?? '—'}</td><td class="${cls(t.profit)}">${money(t.profit)}</td><td>${t.r != null && isFinite(t.r) ? t.r.toFixed(2) + 'R' : '—'}</td><td>${t.entrable ? '⭐' : ''}</td><td>${t.shot ? `<a href="${t.shot}" target="_blank" rel="noopener"><img class="shot-thumb" src="${t.shot}" alt="Captura de la operación"></a>` : '—'}</td></tr>`).join('') ||
+     '<tr><td colspan="10" class="empty-state"><span class="big">🕯️</span>Sin operaciones ese día.<br>Sube tu archivo o carga los datos de ejemplo para verlo en acción.</td></tr>');
+  // Análisis
+  const s = Stats.summary(trades);
+  const per = Stats.period(trades);
+  $('sampleInfo').textContent = per.n
+    ? `Muestra: n = ${per.n} operaciones · Periodo: ${per.from} a ${per.to}` +
+      (per.n < 30 ? ' · Muestra pequeña (<30): las cifras orientan, no concluyen.' : '')
+    : 'Sin operaciones todavía: registra la primera arriba o importa tu CSV.';
+  statCards($('allStats'), [
+    ['P&L total', money(s.pnl), cls(s.pnl)], ['Operaciones', s.n],
+    ['Winrate', s.winrate.toFixed(1) + ' %'],
+    ['Profit factor', pfText(s.profitFactor, s.n)],
+    ['R medio (ganancia/pérdida)', s.rMultiple.toFixed(2)],
+    ['Esperanza por operación', money(s.expectancy), cls(s.expectancy)],
+    ['Mejor racha', '+' + s.bestStreak], ['Peor racha', s.worstStreak]
+  ]);
+  const rs = Stats.rStats(trades);
+  const rFmt = v => (v >= 0 ? '+' : '') + v.toFixed(2) + 'R';
+  statCards($('rStats'), [
+    ['Total en R (n=' + rs.nR + ')', rFmt(rs.totalR), cls(rs.totalR)],
+    ['Esperanza R/op (n=' + rs.nR + ')', rFmt(rs.expectancyR), cls(rs.expectancyR)],
+    ['PF en R (n=' + rs.nR + ')', pfText(rs.profitFactorR, rs.nR)],
+    ['Drawdown en R (n=' + rs.nR + ')', rs.drawdownR.toFixed(2) + 'R', 'neg'],
+    ['Sin R definido (fuera de métricas R)', rs.sinR + ' de ' + rs.n]
+  ]);
+  $('byEntrable').innerHTML = '<tr><th>Grupo</th><th>n</th><th>n con R</th><th>Winrate</th><th>P&L</th><th>Total R</th><th>Esperanza R</th><th>PF R</th><th>DD R</th></tr>' +
+    [['⭐ ENTRABLE', rs.entrable], ['Resto', rs.resto]].map(([label, g]) =>
+      `<tr><td>${label}</td><td>${g.n}</td><td>${g.nR}</td><td>${g.winrate.toFixed(0)} %</td>` +
+      `<td class="${cls(g.pnl)}">${money(g.pnl)}</td><td class="${cls(g.totalR)}">${rFmt(g.totalR)}</td>` +
+      `<td class="${cls(g.expectancyR)}">${rFmt(g.expectancyR)}</td><td>${pfText(g.profitFactorR, g.nR)}</td>` +
+      `<td>${g.drawdownR.toFixed(2)}R</td></tr>`).join('');
+  $('rInfo').textContent = `Muestra: n = ${rs.n} operaciones (${per.from || '—'} a ${per.to || '—'}); métricas R sobre n = ${rs.nR}, excluidas ${rs.sinR} sin R definido.`;
+  Charts.line($('equityChart'), Stats.equity(trades, state.settings.capital));
+  const groupTable = (el, rows) => {
+    el.innerHTML = '<tr><th>Grupo</th><th>n</th><th>Winrate</th><th>Esperanza/op</th><th>PF</th><th>P&L</th></tr>' +
+      (rows.map(g => `<tr><td>${g.key}</td><td>${g.n}</td><td>${g.winrate.toFixed(0)} %</td>` +
+        `<td class="${cls(g.expectancy)}">${money(g.expectancy)}</td>` +
+        `<td>${pfText(g.profitFactor, g.n)}</td>` +
+        `<td class="${cls(g.pnl)}">${money(g.pnl)}</td></tr>`).join('') ||
+       '<tr><td colspan="6" class="empty-state">Sin datos todavía.</td></tr>');
+  };
+  groupTable($('bySymbol'), Stats.groupStats(trades, t => t.symbol));
+  groupTable($('bySession'), Stats.groupStats(trades, t => Stats.sessionOf(t.date)));
+  const byHour = Stats.groupBy(trades, t => new Date(t.date).getHours() + 'h')
+    .sort((a, b) => parseInt(a.key) - parseInt(b.key));
+  Charts.bars($('hourChart'), byHour);
+  const byHourStats = Stats.groupStats(trades, x => new Date(x.date).getHours() + 'h')
+    .sort((a, b) => parseInt(a.key) - parseInt(b.key));
+  $('byHour').innerHTML = '<tr><th>Hora</th><th>n</th><th>Winrate</th><th>Esperanza/op</th><th>PF</th><th>P&L</th></tr>' +
+    (byHourStats.map(g => `<tr><td>${g.key}</td><td>${g.n}</td><td>${g.winrate.toFixed(0)} %</td>` +
+      `<td class="${cls(g.expectancy)}">${money(g.expectancy)}</td><td>${pfText(g.profitFactor, g.n)}</td>` +
+      `<td class="${cls(g.pnl)}">${money(g.pnl)}</td></tr>`).join('') ||
+     '<tr><td colspan="6" class="empty-state">Sin datos todavía.</td></tr>');
+  const dowNames = ['Dom', 'Lun', 'Mar', 'Mié', 'Jue', 'Vie', 'Sáb'];
+  const byDow = Stats.groupBy(trades, t => dowNames[new Date(t.date).getDay()])
+    .sort((a, b) => dowNames.indexOf(a.key) - dowNames.indexOf(b.key));
+  Charts.bars($('dowChart'), byDow);
+  // Errores más caros: P&L de los días etiquetados con cada error
+  const tagPnl = TAGS.map(tag => {
+    const days = Object.entries(state.psychology).filter(([, p]) => (p.tags || []).includes(tag)).map(([d]) => d);
+    const pnl = trades.filter(t => days.includes(dayKey(t.date))).reduce((a, t) => a + t.profit, 0);
+    return { tag, days: days.length, pnl };
+  }).filter(x => x.days).sort((a, b) => a.pnl - b.pnl);
+  $('byTag').innerHTML = '<tr><th>Etiqueta</th><th>Días</th><th>P&L esos días</th></tr>' +
+    (tagPnl.map(x => `<tr><td>${x.tag}</td><td>${x.days}</td><td class="${cls(x.pnl)}">${money(x.pnl)}</td></tr>`).join('') ||
+     '<tr><td colspan="3" class="empty-state"><span class="big">🧠</span>Etiqueta tus errores en Psicología<br>para ver cuáles te cuestan más.</td></tr>');
+  // Riesgo
+  const dd = Stats.drawdown(trades, state.settings.capital);
+  const worstDay = Stats.groupBy(trades, t => dayKey(t.date)).sort((a, b) => a.pnl - b.pnl)[0];
+  statCards($('riskStats'), [
+    ['Capital inicial', state.settings.capital + ' ' + state.settings.currency],
+    ['Capital actual', (state.settings.capital + s.pnl).toFixed(2) + ' ' + state.settings.currency, cls(s.pnl)],
+    ['Drawdown máximo', dd === null ? 'Capital no válido (>0)' : dd.toFixed(1) + ' %', 'neg'],
+    ['Riesgo objetivo / operación', state.settings.riskPct + ' %'],
+    ['Pérdida media real', money(-s.avgLoss), 'neg'],
+    ['Peor día', worstDay ? `${worstDay.key}: ${money(worstDay.pnl)}` : '—', 'neg']
+  ]);
+  // Psicología
+  if (!$('psyDate').value) $('psyDate').value = today();
+  $('psyTable').innerHTML = '<tr><th>Fecha</th><th>Estado</th><th>Plan</th><th>Etiquetas</th><th>Nota</th></tr>' +
+    (Object.entries(state.psychology).sort().reverse().map(([d, p]) =>
+      `<tr><td>${d}</td><td>${p.mood || '—'}</td><td>${p.plan || '—'}</td><td>${(p.tags || []).join(', ')}</td><td>${p.note || ''}</td></tr>`).join('') ||
+     '<tr><td colspan="5" class="empty-state"><span class="big">📓</span>Aún sin registros.<br>Un minuto al cerrar el día y tu yo del domingo te lo agradece.</td></tr>');
+  renderCalendar(trades);
+  renderTrend(trades);
+  renderMontecarloOptions(trades);
+  // Semana
+  renderWeek(trades);
+  // Ajustes
+  $('setCapital').value = state.settings.capital;
+  $('setRisk').value = state.settings.riskPct;
+  $('setCurrency').value = state.settings.currency;
+  $('calcCapital').value = state.settings.capital;
+  $('calcRisk').value = state.settings.riskPct;
+}
+function renderWeek(trades) {
+  const now = new Date(); const monday = new Date(now);
+  monday.setDate(now.getDate() - ((now.getDay() + 6) % 7)); monday.setHours(0, 0, 0, 0);
+  const week = trades.filter(t => new Date(t.date) >= monday);
+  const s = Stats.summary(week);
+  const bySym = Stats.groupBy(week, t => t.symbol);
+  const psyDays = Object.entries(state.psychology).filter(([d]) => new Date(d) >= monday);
+  const planOk = psyDays.filter(([, p]) => p.plan === 'si').length;
+  const tags = {};
+  psyDays.forEach(([, p]) => (p.tags || []).forEach(t => tags[t] = (tags[t] || 0) + 1));
+  const topTag = Object.entries(tags).sort((a, b) => b[1] - a[1])[0];
+  $('weekReview').innerHTML = week.length ? `
+    <p><strong>Esta semana:</strong> ${s.n} operaciones, P&L <span class="${cls(s.pnl)}">${money(s.pnl)}</span>,
+    winrate ${s.winrate.toFixed(0)} %, profit factor ${pfText(s.profitFactor, s.n)}.</p>
+    <p><strong>Mejor instrumento:</strong> ${bySym[0]?.key ?? '—'} (${bySym[0] ? money(bySym[0].pnl) : ''}).
+    <strong>Peor:</strong> ${bySym[bySym.length - 1]?.key ?? '—'} (${bySym.length ? money(bySym[bySym.length - 1].pnl) : ''}).</p>
+    <p><strong>Disciplina:</strong> plan seguido ${planOk} de ${psyDays.length} días registrados.
+    ${topTag ? `<strong>Error más repetido:</strong> ${topTag[0]} (${topTag[1]} días).` : ''}</p>
+    <p><strong>Foco para la semana que viene:</strong> ${topTag ? `reducir «${topTag[0]}» a la mitad` : s.pnl >= 0 ? 'mantener el plan y el tamaño' : 'revisar las operaciones perdedoras antes de subir tamaño'}.</p>`
+    : '<p class="empty-state"><span class="big">📅</span>Sin operaciones esta semana todavía.</p>';
+}
+
+// --- v2: Calendario mensual neón ---
+let calCursor = null; // Date al día 1 del mes mostrado
+function renderCalendar(trades) {
+  const daily = Stats.dailyPnl(trades);
+  if (!calCursor) {
+    const last = trades.length ? new Date(trades[trades.length - 1].date) : new Date();
+    calCursor = new Date(last.getFullYear(), last.getMonth(), 1);
+  }
+  const y = calCursor.getFullYear(), m = calCursor.getMonth();
+  const monthNames = ['enero','febrero','marzo','abril','mayo','junio','julio','agosto','septiembre','octubre','noviembre','diciembre'];
+  $('calTitle').textContent = monthNames[m] + ' ' + y;
+  const daysInMonth = new Date(y, m + 1, 0).getDate();
+  const firstDow = (new Date(y, m, 1).getDay() + 6) % 7; // lunes = 0
+  const prefix = y + '-' + String(m + 1).padStart(2, '0') + '-';
+  const monthDays = Object.values(daily).filter(d => d.date.startsWith(prefix));
+  const maxAbs = Math.max(...monthDays.map(d => Math.abs(d.pnl)), 1);
+  let html = '<div class="cal-day empty"></div>'.repeat(firstDow);
+  for (let d = 1; d <= daysInMonth; d++) {
+    const key = prefix + String(d).padStart(2, '0');
+    const info = daily[key];
+    if (!info) { html += `<div class="cal-day${key === today() ? ' today' : ''}"><span class="d">${d}</span></div>`; continue; }
+    const kind = info.pnl > 0 ? 'win' : info.pnl < 0 ? 'loss' : 'flat';
+    const a = (0.06 + 0.30 * Math.abs(info.pnl) / maxAbs).toFixed(2);
+    const bg = info.pnl > 0 ? `background:rgba(0,255,136,${a})` : info.pnl < 0 ? `background:rgba(255,46,77,${a})` : '';
+    html += `<div class="cal-day traded ${kind}${key === today() ? ' today' : ''}" data-day="${key}" style="${bg}" title="${key}: ${money(info.pnl)} en ${info.n} operaciones">
+      <span class="d">${d}</span><span class="p">${money(info.pnl)}</span><span class="n">${info.n} ops</span></div>`;
+  }
+  $('calGrid').innerHTML = html;
+  document.querySelectorAll('#calGrid .cal-day.traded').forEach(el =>
+    el.onclick = () => {
+      $('dayPicker').value = el.dataset.day;
+      document.querySelector('#tabs button[data-view="dia"]').click();
+    });
+  const total = monthDays.reduce((a, d) => a + d.pnl, 0);
+  const best = monthDays.slice().sort((a, b) => b.pnl - a.pnl)[0];
+  const worst = monthDays.slice().sort((a, b) => a.pnl - b.pnl)[0];
+  const green = monthDays.filter(d => d.pnl > 0).length;
+  statCards($('calStats'), [
+    ['P&L del mes', money(total), cls(total)],
+    ['Días operados', monthDays.length],
+    ['Días verdes / rojos', green + ' / ' + (monthDays.length - green)],
+    ['Mejor día', best ? best.date.slice(8) + ': ' + money(best.pnl) : '—', 'pos'],
+    ['Peor día', worst ? worst.date.slice(8) + ': ' + money(worst.pnl) : '—', 'neg']
+  ]);
+}
+$('calPrev').onclick = () => { calCursor.setMonth(calCursor.getMonth() - 1); render(); };
+$('calNext').onclick = () => { calCursor.setMonth(calCursor.getMonth() + 1); render(); };
+
+// --- v2: Tendencia ---
+function renderTrend(trades) {
+  const errorDays = Object.entries(state.psychology)
+    .filter(([, p]) => (p.tags || []).length).map(([d]) => d);
+  const t = Stats.trend(trades, state.settings.capital, errorDays);
+  statCards($('trendStats'), [
+    ['Capital inicial', state.settings.capital + ' ' + state.settings.currency],
+    ['Dónde acabó (real)', t.finalReal.toFixed(2) + ' ' + state.settings.currency, cls(t.finalReal - state.settings.capital)],
+    ['Dónde iba (esperanza)', t.finalProj.toFixed(2) + ' ' + state.settings.currency],
+    ['Sin errores', t.finalClean.toFixed(2) + ' ' + state.settings.currency, cls(t.finalClean - t.finalReal)],
+    ['Precio de tus errores', money(t.finalClean - t.finalReal), cls(t.finalClean - t.finalReal)],
+    ['Operaciones excluidas', t.excluded + ' de ' + t.n]
+  ]);
+  Charts.multiLine($('trendChart'), [
+    { label: 'Real', color: '#00e887', points: t.real },
+    { label: 'Dónde iba', color: '#93a3ba', points: t.proj, dash: true },
+    { label: 'Sin errores', color: '#ffb224', points: t.clean }
+  ]);
+}
+
+// --- v2: Montecarlo ---
+function renderMontecarloOptions(trades) {
+  const sel = $('mcStrategy'); const current = sel.value;
+  const strategies = [...new Set(trades.map(t => t.strategy).filter(Boolean))];
+  const symbols = [...new Set(trades.map(t => t.symbol).filter(Boolean))];
+  sel.innerHTML = '<option value="">Todas las operaciones</option>' +
+    strategies.map(x => `<option value="strategy:${x}">Estrategia: ${x}</option>`).join('') +
+    symbols.map(x => `<option value="symbol:${x}">Instrumento: ${x}</option>`).join('');
+  sel.value = current;
+}
+function runMontecarlo() {
+  const [kind, name] = ($('mcStrategy').value || '').split(':');
+  const base = visibleTrades(); const trades = kind ? base.filter(t => t[kind] === name) : base;
+  const sims = +$('mcSims').value || 2000;
+  if (!trades.length) {
+    $('mcWarn').textContent = 'Sin operaciones para simular. Sube tu archivo o carga los datos de ejemplo.';
+    statCards($('mcStats'), []); return;
+  }
+  $('mcWarn').textContent = trades.length < 30
+    ? `⚠️ Muestra pequeña: ${trades.length} operaciones. Con menos de 30 el Montecarlo no es fiable; tómalo solo como orientación.`
+    : `Muestra: ${trades.length} operaciones, ${sims} simulaciones con reemplazo.`;
+  const mc = Stats.montecarlo(trades, state.settings.capital, sims);
+  const cur = ' ' + state.settings.currency;
+  statCards($('mcStats'), [
+    ['Capital final pesimista (p5)', mc.final.p5.toFixed(0) + cur, cls(mc.final.p5 - state.settings.capital)],
+    ['Capital final mediano (p50)', mc.final.p50.toFixed(0) + cur, cls(mc.final.p50 - state.settings.capital)],
+    ['Capital final optimista (p95)', mc.final.p95.toFixed(0) + cur, 'pos'],
+    ['Drawdown mediano', mc.dd.p50.toFixed(1) + ' %', 'neg'],
+    ['Drawdown malo (p95)', mc.dd.p95.toFixed(1) + ' %', 'neg'],
+    ['Prob. acabar en positivo', mc.probProfit.toFixed(0) + ' %'],
+    ['Prob. perder todo', mc.probRuin.toFixed(1) + ' %', mc.probRuin > 0 ? 'neg' : 'pos']
+  ]);
+  const real = Stats.equity(trades, state.settings.capital).map(p => p.bal);
+  Charts.fan($('mcChart'), mc.bands, real);
+}
+$('btnMontecarlo').onclick = runMontecarlo;
+
+// --- Psicología: etiquetas y guardado ---
+$('psyTags').innerHTML = TAGS.map(t =>
+  `<label class="tag"><input type="checkbox" value="${t}"> ${t}</label>`).join('');
+$('btnPsySave').onclick = () => {
+  if (clientGuard('psyMsg')) return;
+  const d = $('psyDate').value || today();
+  state.psychology[d] = {
+    mood: $('psyMood').value, plan: $('psyPlan').value,
+    tags: [...document.querySelectorAll('#psyTags input:checked')].map(i => i.value),
+    note: $('psyNote').value.trim()
+  };
+  Store.save(state); $('psyMsg').textContent = 'Guardado para el ' + d + '.'; render();
+};
+$('psyDate').addEventListener('change', () => {
+  const p = state.psychology[$('psyDate').value] || {};
+  $('psyMood').value = p.mood || ''; $('psyPlan').value = p.plan || '';
+  $('psyNote').value = p.note || '';
+  document.querySelectorAll('#psyTags input').forEach(i => i.checked = (p.tags || []).includes(i.value));
+});
+
+// --- Riesgo: calculadora ---
+$('btnCalc').onclick = () => {
+  const cap = +$('calcCapital').value, risk = +$('calcRisk').value,
+        stop = +$('calcStop').value, pip = +$('calcPip').value;
+  if (!(cap > 0) || !risk || !stop || !pip) { $('calcOut').textContent = 'Rellena todos los campos con capital mayor que 0.'; return; }
+  const riskMoney = cap * risk / 100;
+  const lots = riskMoney / (stop * pip);
+  $('calcOut').textContent = `Riesgo: ${riskMoney.toFixed(2)} ${state.settings.currency} → tamaño aprox. ${lots.toFixed(2)} lotes.`;
+};
+
+// --- Ajustes y día ---
+$('btnSettings').onclick = () => {
+  if (clientGuard('setMsg')) return;
+  const capital = +$('setCapital').value;
+  if (!(capital > 0)) { $('setMsg').textContent = 'El capital inicial debe ser mayor que 0 para calcular el drawdown.'; return; }
+  state.settings = { capital, riskPct: +$('setRisk').value || 0, currency: $('setCurrency').value };
+  Store.save(state); $('setMsg').textContent = 'Ajustes guardados.'; render();
+};
+$('dayPicker').addEventListener('change', render);
+
+// --- IA con tu propia clave (BYOK) ---
+let aiCfg = AI.load();
+function renderAiCfg() {
+  if (!$('aiProvider').options.length) {
+    $('aiProvider').innerHTML = Object.entries(AI.PROVIDERS)
+      .map(([k, v]) => `<option value="${k}">${v.label}</option>`).join('');
+  }
+  if (!AI.PROVIDERS[aiCfg.provider]) aiCfg.provider = 'openai';
+  $('aiProvider').value = aiCfg.provider || 'openai';
+  $('aiBaseUrl').value = aiCfg.baseUrl || AI.PROVIDERS[aiCfg.provider].baseUrl || '';
+  $('aiModel').value = aiCfg.model || AI.PROVIDERS[aiCfg.provider || 'openai'].model || '';
+  $('aiKey').value = aiCfg.apiKey || '';
+  $('aiHelp').textContent = AI.PROVIDERS[$('aiProvider').value].help;
+  $('aiModels').innerHTML = AI.PROVIDERS[$('aiProvider').value].models
+    .map(m => `<option value="${m}">`).join('');
+  $('aiCfgMsg').textContent = aiCfg.apiKey
+    ? 'Clave guardada en este navegador para ' + AI.PROVIDERS[aiCfg.provider].label + '.'
+    : (AI.PROVIDERS[aiCfg.provider].keyOptional
+      ? 'Proveedor local: no necesita clave. Guarda y analiza.'
+      : 'Sin clave todavía: elige proveedor, pega tu clave y guarda. Sin clave no se envía nada.');
+}
+$('aiProvider').addEventListener('change', () => {
+  aiCfg.provider = $('aiProvider').value;
+  aiCfg.model = AI.PROVIDERS[aiCfg.provider].model || '';
+  aiCfg.baseUrl = AI.PROVIDERS[aiCfg.provider].baseUrl || '';
+  renderAiCfg();
+});
+$('btnAiSave').onclick = () => {
+  aiCfg = {
+    provider: $('aiProvider').value,
+    apiKey: $('aiKey').value.trim(),
+    baseUrl: $('aiBaseUrl').value.trim(),
+    model: $('aiModel').value.trim()
+  };
+  if (!aiCfg.apiKey && !AI.PROVIDERS[aiCfg.provider].keyOptional) {
+    $('aiCfgMsg').textContent = 'Pega primero tu clave de API.'; return;
+  }
+  if (!aiCfg.baseUrl) { $('aiCfgMsg').textContent = 'Hace falta la URL base del proveedor.'; return; }
+  if (!aiCfg.model) { $('aiCfgMsg').textContent = 'Escribe el nombre del modelo.'; return; }
+  AI.save(aiCfg);
+  $('aiCfgMsg').textContent = 'Guardada solo en este navegador. El coste de cada análisis corre de tu cuenta con ' +
+    AI.PROVIDERS[aiCfg.provider].label + '.';
+};
+$('btnAiWipe').onclick = () => {
+  AI.wipe(); aiCfg = AI.load(); renderAiCfg();
+  $('aiCfgMsg').textContent = 'Clave borrada de este navegador.';
+};
+async function runAi(task, question) {
+  const out = $('aiOut');
+  if (!state.trades.length) {
+    $('aiMsg').textContent = 'Aún no hay operaciones que analizar. Sube tu archivo o carga los datos de ejemplo.';
+    return;
+  }
+  const summary = task === 'semana' ? AI.buildWeekSummary(state, Stats) : AI.buildSummary(state, Stats);
+  const instruction = question
+    ? 'Pregunta del trader sobre sus datos: ' + question
+    : AI.PROMPTS[task];
+  const userText = instruction + '\n\nAgregados de mi journal (JSON):\n' + JSON.stringify(summary);
+  $('aiMsg').textContent = 'Consultando a ' + AI.PROVIDERS[aiCfg.provider].label + ' con tu clave…';
+  out.classList.add('hidden');
+  try {
+    const text = await AI.ask(aiCfg, AI.SYSTEM, userText);
+    out.textContent = text;
+    out.classList.remove('hidden');
+    $('aiMsg').textContent = 'Análisis de ' + AI.PROVIDERS[aiCfg.provider].label +
+      ' (' + (aiCfg.model || AI.PROVIDERS[aiCfg.provider].model) + '), con agregados de tu journal.';
+  } catch (e) {
+    $('aiMsg').textContent = e.message;
+  }
+}
+document.querySelectorAll('[data-ai-task]').forEach(b =>
+  b.onclick = () => runAi(b.dataset.aiTask));
+$('btnAiAsk').onclick = () => {
+  const q = $('aiQuestion').value.trim();
+  if (!q) { $('aiMsg').textContent = 'Escribe tu pregunta o usa uno de los análisis de arriba.'; return; }
+  runAi('libre', q);
+};
+
+// --- T-005: cabina (hero KPI, curva, heatmap, donut) ---
+let heroCounted = false;
+function countUp(el, target, fmt) {
+  const reduced = matchMedia('(prefers-reduced-motion: reduce)').matches;
+  if (reduced || heroCounted || !isFinite(target)) { el.textContent = fmt(target); return; }
+  heroCounted = true;
+  const t0 = performance.now(), dur = 650;
+  const step = now => {
+    const k = Math.min(1, (now - t0) / dur);
+    el.textContent = fmt(target * (1 - Math.pow(1 - k, 3)));
+    if (k < 1) requestAnimationFrame(step);
+  };
+  requestAnimationFrame(step);
+}
+function renderHero(trades) {
+  const s = Stats.summary(trades);
+  const per = Stats.period(trades);
+  const dd = Stats.drawdown(trades, state.settings.capital);
+  $('emptyHero').classList.toggle('hidden', trades.length > 0);
+  $('heroPeriod').textContent = per.n
+    ? `n = ${per.n} operaciones · ${per.from} a ${per.to}` + (per.n < 30 ? ' · muestra pequeña: orienta, no concluye' : '')
+    : 'Registra tu primera operación y la cabina cobra vida.';
+  $('heroTitle').textContent = per.n ? 'Cómo vas' : 'Tu cabina de trading';
+  statCards($('heroStats'), [
+    ['P&L total', '<span id="heroPnl">' + money(s.pnl) + '</span>', cls(s.pnl)],
+    ['Esperanza / op', money(s.expectancy), cls(s.expectancy)],
+    ['Profit factor', pfText(s.profitFactor, s.n)],
+    ['Winrate', s.winrate.toFixed(1) + ' %'],
+    ['Drawdown máx', dd === null ? 'Capital no válido (>0)' : dd.toFixed(2) + ' %', 'neg']
+  ]);
+  const pnlEl = $('heroPnl'); if (pnlEl && per.n) countUp(pnlEl, s.pnl, v => money(v));
+  $('heroChartInfo').textContent = per.n ? `n = ${per.n} · ${per.from} a ${per.to}` : '';
+  Charts.line($('heroChart'), Stats.equity(trades, state.settings.capital));
+  $('heroStreak').textContent = per.n
+    ? (s.streak > 0 ? `🔥 Racha: +${s.streak} ganadoras seguidas` : s.streak < 0 ? `Racha: ${s.streak} perdedoras seguidas, respira` : 'Sin racha activa')
+    : '';
+  const last = trades.length ? [...trades].sort((a, b) => new Date(b.date) - new Date(a.date))[0] : null;
+  $('heroLast').textContent = last
+    ? `Última: ${last.symbol} ${last.direction || ''} ${money(last.profit)} · ${last.date.slice(0, 10)}`
+    : '';
+  // Donut winrate
+  const C = 2 * Math.PI * 50;
+  $('donutVal').style.strokeDasharray = C;
+  $('donutVal').style.strokeDashoffset = C * (1 - (per.n ? s.winrate / 100 : 0));
+  $('donutPct').textContent = per.n ? s.winrate.toFixed(0) + ' %' : '—';
+  $('donutN').textContent = per.n ? `${s.wins}G · ${s.losses}P` : '';
+  $('donutInfo').textContent = per.n ? `n = ${per.n} · ${per.from} a ${per.to}` : 'Sin operaciones todavía.';
+  // Heatmap constancia: últimas 15 semanas
+  const daily = Stats.dailyPnl(trades);
+  const maxAbs = Math.max(...Object.values(daily).map(d => Math.abs(d.pnl)), 1);
+  const todayD = new Date(); todayD.setHours(0, 0, 0, 0);
+  const start = new Date(todayD); start.setDate(start.getDate() - ((start.getDay() + 6) % 7) - 14 * 7);
+  let cells = '';
+  for (let i = 0; i < 15 * 7; i++) {
+    const d = new Date(start); d.setDate(start.getDate() + i);
+    const key = d.toISOString().slice(0, 10);
+    const info = daily[key];
+    const future = d > todayD;
+    let style = '', clsName = 'hm-cell';
+    if (info) {
+      const a = (0.25 + 0.75 * Math.abs(info.pnl) / maxAbs).toFixed(2);
+      style = info.pnl > 0 ? `background:rgba(52,211,153,${a})` : info.pnl < 0 ? `background:rgba(251,113,133,${a})` : 'background:rgba(251,191,36,.55)';
+      clsName += ' traded';
+    }
+    cells += `<span class="${clsName}${future ? ' future' : ''}" style="${style}" title="${key}${info ? ': ' + money(info.pnl) + ' en ' + info.n + ' ops' : ''}"></span>`;
+  }
+  $('heatmap').innerHTML = cells;
+  const tradedDays = Object.keys(daily).length;
+  $('heatmapInfo').textContent = per.n
+    ? `${tradedDays} días operados · n = ${per.n} · ${per.from} a ${per.to}. Verde menta gana, coral pierde, ámbar plano.`
+    : 'Cada cuadro es un día: registra y empieza tu racha de constancia.';
+}
+// ?demo=1: ejemplo ficticio n=8 para previsualizar sin tocar datos guardados
+if (new URLSearchParams(location.search).has('demo') && !state.trades.length) {
+  const demo = [
+    ['2026-12-14T09:15:00','EURUSD','COMPRA',22],['2026-12-14T10:30:00','GBPUSD','VENTA',-15],
+    ['2026-12-14T11:45:00','XAUUSD','COMPRA',52.5],['2026-12-14T15:30:00','US500','COMPRA',-32],
+    ['2026-12-15T09:05:00','EURUSD','VENTA',12],['2026-12-15T10:20:00','GBPUSD','COMPRA',35],
+    ['2026-12-15T12:00:00','XAUUSD','VENTA',13],['2026-12-15T16:00:00','US500','VENTA',-30]
+  ];
+  Store.blocked = true; // demo: tampoco tocar el almacenamiento real
+  state.trades = demo.map(([date, symbol, direction, profit], i) =>
+    ({ id: 'demo-' + i, date: new Date(date).toISOString(), symbol, direction, entry: NaN, exit: NaN, volume: 0.1, strategy: 'Ejemplo', profit }));
+}
+
+renderAiCfg();
+
+render();
+
+</script>
+</body>
+</html>
